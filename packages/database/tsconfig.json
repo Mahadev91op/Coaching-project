@@ -2,8 +2,7 @@
   "extends": "@devsamp/typescript-config/node.json",
   "compilerOptions": {
     "rootDir": "src",
-    "outDir": "dist",
-    "types": []
+    "outDir": "dist"
   },
   "include": ["src/**/*.ts"]
 }

@@ -1,13 +1,24 @@
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import type { ApiSuccessResponse, HealthCheckStatus } from "@devsamp/types";
 import { PLATFORM_NAME } from "@devsamp/config";
+import { createStudentPortalRoutes } from "./modules/student-portal/student-portal.routes.js";
 
 /**
- * Modular-monolith API application foundation.
- * No business logic or feature endpoints are implemented yet.
+ * Modular-monolith API application.
+ * Serves `/health` plus live Neon PostgreSQL student portal endpoints under `/api/v1`.
  */
 export function createApp(): Hono {
   const app = new Hono();
+
+  app.use(
+    "*",
+    cors({
+      origin: "*",
+      allowMethods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+      allowHeaders: ["Content-Type", "Authorization", "x-tenant-code"],
+    }),
+  );
 
   app.get("/health", (c) => {
     const payload: ApiSuccessResponse<HealthCheckStatus> = {
@@ -19,6 +30,22 @@ export function createApp(): Hono {
       },
     };
     return c.json(payload);
+  });
+
+  app.route("/api/v1", createStudentPortalRoutes());
+
+  app.onError((err, c) => {
+    console.error("API Error:", err);
+    return c.json(
+      {
+        success: false,
+        error: {
+          code: "INTERNAL_ERROR",
+          message: err.message || "Unexpected server error.",
+        },
+      },
+      500,
+    );
   });
 
   return app;
