@@ -4,7 +4,9 @@
     "jsx": "react-jsx",
     "noEmit": true,
     "paths": {
-      "@/*": ["./*"]
+      "@/*": [
+        "./*"
+      ]
     }
   },
   "include": [
@@ -14,6 +16,8 @@
     "components/**/*.tsx",
     "lib/**/*.ts",
     "theme/**/*.ts",
-    "types/**/*.d.ts"
+    "types/**/*.d.ts",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
   ]
 }

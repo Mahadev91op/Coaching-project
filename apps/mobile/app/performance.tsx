@@ -1,5 +1,6 @@
 import React from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AnimatedProgressBar, FadeSlideIn, SkeletonCard } from "../components/Motion";
@@ -76,9 +77,11 @@ export default function PerformanceScreen() {
               {data.certificates.map((cert, idx) => (
                 <FadeSlideIn key={cert.id} delay={idx * 60}>
                   <View style={styles.certCard}>
-                    <Text style={{ fontSize: 28 }}>
-                      {cert.category === "certificate" ? "🎓" : "🏅"}
-                    </Text>
+                    <Ionicons
+                      name={cert.category === "certificate" ? "ribbon-outline" : "trophy-outline"}
+                      size={28}
+                      color={cert.category === "certificate" ? colors.primary : colors.warning}
+                    />
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={styles.subTitle}>{cert.title}</Text>
                       <Text style={styles.meta}>

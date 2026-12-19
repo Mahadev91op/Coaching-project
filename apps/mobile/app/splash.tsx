@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "../theme/tokens";
 
+import { apiRequest, hydrateSession, setActiveCourseId } from "../lib/api";
 import LOGO_STACKED from "../assets/brand/logo-stacked.png";
 
 /**
@@ -42,8 +43,34 @@ export default function SplashScreen() {
     loop.start();
 
     const timer = setTimeout(() => {
-      router.replace("/onboarding");
-    }, 1500);
+      void (async () => {
+        const { userId, courseId } = await hydrateSession();
+        if (!userId) {
+          router.replace("/explore");
+          return;
+        }
+        try {
+          const enrollments = await apiRequest<Array<{ courseId: string }>>(
+            "/api/v1/student/enrollments",
+          );
+          if (enrollments.length === 0) {
+            router.replace("/explore");
+          } else if (enrollments.length === 1 && enrollments[0]) {
+            setActiveCourseId(enrollments[0].courseId);
+            router.replace("/(tabs)");
+          } else {
+            router.replace("/select-course");
+          }
+        } catch {
+          // Keep persisted login intact even if API is temporarily unreachable
+          if (courseId) {
+            router.replace("/(tabs)");
+          } else {
+            router.replace("/explore");
+          }
+        }
+      })();
+    }, 1200);
 
     return () => {
       loop.stop();

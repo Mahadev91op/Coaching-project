@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import { Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AnimatedPressable, FadeSlideIn, PulseDot, SkeletonCard } from "../../components/Motion";
 import { EmptyState, ErrorState, ScreenHeader, StatusBadge } from "../../components/UI";
 import { apiRequest } from "../../lib/api";
-import { colors, radius, spacing } from "../../theme/tokens";
+import { useTabBarScroll } from "../../lib/tabBarScroll";
+import { cardShadow, colors, radius, spacing } from "../../theme/tokens";
 
 interface LiveClassItem {
   id: string;
@@ -23,6 +25,7 @@ interface LiveClassItem {
  * 37–43. Live Classes Overview (Live, Upcoming, Recorded).
  */
 export default function LiveScreen() {
+  const scrollCtx = useTabBarScroll();
   const [filter, setFilter] = useState<"all" | "live" | "upcoming" | "recorded">("all");
   const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ["student-live"],
@@ -36,6 +39,9 @@ export default function LiveScreen() {
       <ScreenHeader title="Live Classes" subtitle="YouTube Live & recordings" showBack={false} />
       <ScrollView
         contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={scrollCtx?.onScroll}
         refreshControl={
           <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />
         }
@@ -56,8 +62,8 @@ export default function LiveScreen() {
 
         {isLoading ? (
           <View style={{ gap: spacing.md }}>
-            <SkeletonCard height={130} />
-            <SkeletonCard height={130} />
+            <SkeletonCard height={140} />
+            <SkeletonCard height={140} />
           </View>
         ) : isError ? (
           <ErrorState
@@ -69,7 +75,7 @@ export default function LiveScreen() {
         ) : (
           <View style={{ gap: spacing.lg }}>
             {filtered.map((item, idx) => (
-              <FadeSlideIn key={item.id} delay={idx * 60}>
+              <FadeSlideIn key={item.id} delay={idx * 55}>
                 <View style={styles.card}>
                   <View style={styles.rowBetween}>
                     <StatusBadge
@@ -81,7 +87,9 @@ export default function LiveScreen() {
                             ? "primary"
                             : "neutral"
                       }
-                      dot={item.status === "live" ? <PulseDot color={colors.error} size={7} /> : undefined}
+                      dot={
+                        item.status === "live" ? <PulseDot color={colors.error} size={7} /> : undefined
+                      }
                     />
                     <Text style={styles.meta}>{item.scheduledLabel}</Text>
                   </View>
@@ -98,16 +106,25 @@ export default function LiveScreen() {
                     }}
                     style={[
                       styles.btn,
-                      item.status === "recorded" && { backgroundColor: colors.surfaceSubtle },
+                      item.status === "recorded" && {
+                        backgroundColor: colors.surfaceSubtle,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                      },
                     ]}
                   >
+                    <Ionicons
+                      name={item.status === "recorded" ? "play-outline" : "videocam-outline"}
+                      size={18}
+                      color={item.status === "recorded" ? colors.text : colors.onPrimary}
+                    />
                     <Text
                       style={[
                         styles.btnText,
                         item.status === "recorded" && { color: colors.text },
                       ]}
                     >
-                      {item.status === "recorded" ? "Watch recording" : "Join YouTube Live"}
+                      {item.status === "recorded" ? "Watch recording" : "Join live class"}
                     </Text>
                   </AnimatedPressable>
                 </View>
@@ -122,37 +139,45 @@ export default function LiveScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
-  scroll: { padding: spacing.xl, gap: spacing.lg, paddingBottom: 40 },
+  scroll: { padding: spacing.xl, gap: spacing.lg, paddingBottom: 112 },
   tabs: { flexDirection: "row", gap: spacing.sm },
   tab: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    flex: 1,
+    minHeight: 38,
+    paddingHorizontal: spacing.sm,
     borderRadius: radius.full,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  tabActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  tabText: { fontSize: 13, fontWeight: "600", color: colors.muted },
+  tabActive: { backgroundColor: colors.navy, borderColor: colors.navy },
+  tabText: { fontSize: 12.5, fontWeight: "600", color: colors.muted },
   tabTextActive: { color: colors.onPrimary },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   card: {
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     padding: spacing.xl,
     gap: spacing.sm,
+    ...cardShadow,
   },
   title: { fontSize: 17, fontWeight: "700", color: colors.text },
-  sub: { fontSize: 14, color: colors.muted },
+  sub: { fontSize: 13.5, color: colors.textSecondary, lineHeight: 19 },
   meta: { fontSize: 12, color: colors.muted },
   btn: {
     marginTop: spacing.xs,
+    minHeight: 48,
+    flexDirection: "row",
+    gap: spacing.sm,
     backgroundColor: colors.primary,
-    paddingVertical: spacing.md,
     borderRadius: radius.md,
     alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacing.lg,
   },
   btnText: { color: colors.onPrimary, fontWeight: "600", fontSize: 14 },
 });

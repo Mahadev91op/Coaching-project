@@ -1,5 +1,6 @@
 import React from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -92,15 +93,29 @@ export default function CourseDetailScreen() {
                       style={[
                         styles.lessonIcon,
                         lesson.isCompleted
-                          ? { backgroundColor: colors.successContainer }
+                          ? { backgroundColor: colors.successSoft }
                           : lesson.isLocked
                             ? { backgroundColor: colors.surfaceSubtle }
-                            : { backgroundColor: colors.primaryContainer },
+                            : { backgroundColor: colors.primarySoft },
                       ]}
                     >
-                      <Text style={{ fontSize: 16 }}>
-                        {lesson.isCompleted ? "✓" : lesson.isLocked ? "🔒" : "▶"}
-                      </Text>
+                      <Ionicons
+                        name={
+                          lesson.isCompleted
+                            ? "checkmark-circle"
+                            : lesson.isLocked
+                              ? "lock-closed"
+                              : "play"
+                        }
+                        size={20}
+                        color={
+                          lesson.isCompleted
+                            ? colors.success
+                            : lesson.isLocked
+                              ? colors.muted
+                              : colors.primary
+                        }
+                      />
                     </View>
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={styles.metaText}>{lesson.chapterTitle}</Text>

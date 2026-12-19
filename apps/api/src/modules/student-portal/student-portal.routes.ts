@@ -1,7 +1,9 @@
+import crypto from "node:crypto";
 import { Hono } from "hono";
 import { z } from "zod";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { createDbClient, schema, type DatabaseClient } from "@devsamp/database";
+import { sendEmailOtpMail } from "./email-otp.service.js";
 
 /**
  * Student Portal API module (demo multi-tenant foundation backed by live Neon PostgreSQL).
@@ -21,7 +23,11 @@ function getDb(): DatabaseClient {
   return cachedDb;
 }
 
-async function resolveDemoActor(db: DatabaseClient, joinCodeHeader?: string | null) {
+async function resolveDemoActor(
+  db: DatabaseClient,
+  joinCodeHeader?: string | null,
+  userIdHeader?: string | null,
+) {
   const joinCode = (joinCodeHeader ?? "NORTH1").trim().toUpperCase();
   const [tenant] = await db
     .select()
@@ -34,6 +40,24 @@ async function resolveDemoActor(db: DatabaseClient, joinCodeHeader?: string | nu
 
   if (!fallbackTenant) {
     throw new Error("No tenant found in database. Run the seed script first.");
+  }
+
+  // If the client provides an active userId, load that exact user within this tenant.
+  const requestedUserId = userIdHeader?.trim();
+  if (requestedUserId && /^[0-9a-f-]{36}$/i.test(requestedUserId)) {
+    const [matched] = await db
+      .select()
+      .from(schema.users)
+      .where(
+        and(
+          eq(schema.users.id, requestedUserId),
+          eq(schema.users.tenantId, fallbackTenant.id),
+        ),
+      )
+      .limit(1);
+    if (matched) {
+      return { tenant: fallbackTenant, student: matched };
+    }
   }
 
   const [student] = await db
@@ -56,6 +80,534 @@ async function resolveDemoActor(db: DatabaseClient, joinCodeHeader?: string | nu
 
 export function createStudentPortalRoutes(): Hono {
   const router = new Hono();
+
+  // Public Explore Courses Marketplace (no login required)
+  router.get("/explore/courses", async (c) => {
+    const db = getDb();
+    const { tenant } = await resolveDemoActor(db, c.req.header("x-tenant-code"));
+    const requestedUserId = c.req.header("x-user-id")?.trim();
+
+    const courseRows = await db
+      .select()
+      .from(schema.courses)
+      .where(eq(schema.courses.tenantId, tenant.id))
+      .orderBy(asc(schema.courses.title));
+
+    let enrolledCourseIds = new Set<string>();
+    if (requestedUserId && /^[0-9a-f-]{36}$/i.test(requestedUserId)) {
+      const userEnrollments = await db
+        .select({ courseId: schema.enrollments.courseId })
+        .from(schema.enrollments)
+        .where(
+          and(
+            eq(schema.enrollments.tenantId, tenant.id),
+            eq(schema.enrollments.studentId, requestedUserId),
+          ),
+        );
+      enrolledCourseIds = new Set(userEnrollments.map((e) => e.courseId));
+    }
+
+    return c.json({
+      success: true,
+      data: courseRows.map((row) => ({
+        ...row,
+        isEnrolled: enrolledCourseIds.has(row.id),
+      })),
+    });
+  });
+
+  // Public Course Detail + Syllabus Preview (no login required)
+  router.get("/explore/courses/:courseId", async (c) => {
+    const db = getDb();
+    const { tenant } = await resolveDemoActor(db, c.req.header("x-tenant-code"));
+    const courseId = c.req.param("courseId");
+    const requestedUserId = c.req.header("x-user-id")?.trim();
+
+    const [course] = await db
+      .select()
+      .from(schema.courses)
+      .where(and(eq(schema.courses.id, courseId), eq(schema.courses.tenantId, tenant.id)))
+      .limit(1);
+
+    if (!course) {
+      return c.json(
+        { success: false, error: { code: "NOT_FOUND", message: "Course not found." } },
+        404,
+      );
+    }
+
+    const lessonRows = await db
+      .select()
+      .from(schema.lessons)
+      .where(and(eq(schema.lessons.courseId, courseId), eq(schema.lessons.tenantId, tenant.id)))
+      .orderBy(asc(schema.lessons.sortOrder));
+
+    let enrollmentRecord = null;
+    if (requestedUserId && /^[0-9a-f-]{36}$/i.test(requestedUserId)) {
+      const [found] = await db
+        .select()
+        .from(schema.enrollments)
+        .where(
+          and(
+            eq(schema.enrollments.tenantId, tenant.id),
+            eq(schema.enrollments.studentId, requestedUserId),
+            eq(schema.enrollments.courseId, courseId),
+          ),
+        )
+        .limit(1);
+      enrollmentRecord = found ?? null;
+    }
+
+    return c.json({
+      success: true,
+      data: {
+        course: { ...course, isEnrolled: Boolean(enrollmentRecord) },
+        enrollment: enrollmentRecord,
+        lessons: lessonRows,
+      },
+    });
+  });
+
+  // List logged-in student's purchased/enrolled courses with exact purchase dates
+  router.get("/student/enrollments", async (c) => {
+    const db = getDb();
+    const { tenant, student } = await resolveDemoActor(
+      db,
+      c.req.header("x-tenant-code"),
+      c.req.header("x-user-id"),
+    );
+
+    const enrollmentRows = await db
+      .select()
+      .from(schema.enrollments)
+      .where(
+        and(
+          eq(schema.enrollments.tenantId, tenant.id),
+          eq(schema.enrollments.studentId, student.id),
+        ),
+      )
+      .orderBy(desc(schema.enrollments.enrolledAt));
+
+    const courseRows = await db
+      .select()
+      .from(schema.courses)
+      .where(eq(schema.courses.tenantId, tenant.id));
+
+    const courseMap = new Map(courseRows.map((row) => [row.id, row]));
+
+    const items = enrollmentRows
+      .map((e) => {
+        const course = courseMap.get(e.courseId);
+        if (!course) return null;
+        return {
+          enrollmentId: e.id,
+          courseId: course.id,
+          title: course.title,
+          instructorName: course.instructorName,
+          category: course.category,
+          thumbnailUrl: course.thumbnailUrl,
+          accentColor: course.accentColor,
+          progressPercent: course.progressPercent,
+          totalLessons: course.totalLessons,
+          completedLessons: course.completedLessons,
+          amountInr: e.amountInr,
+          razorpayOrderId: e.razorpayOrderId,
+          razorpayPaymentId: e.razorpayPaymentId,
+          paymentMethod: e.paymentMethod,
+          enrolledAt: e.enrolledAt,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+
+    return c.json({ success: true, data: items });
+  });
+
+  // Demo Razorpay Checkout & Enrollment Creation (records real row in Neon DB)
+  router.post("/enrollments/purchase", async (c) => {
+    const parsed = z
+      .object({
+        courseId: z.string().uuid(),
+        paymentMethod: z.string().trim().min(2).default("UPI (Razorpay Test)"),
+      })
+      .safeParse(await c.req.json().catch(() => ({})));
+
+    if (!parsed.success) {
+      return c.json(
+        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid purchase request." } },
+        400,
+      );
+    }
+
+    const db = getDb();
+    const { tenant, student } = await resolveDemoActor(
+      db,
+      c.req.header("x-tenant-code"),
+      c.req.header("x-user-id"),
+    );
+
+    const [course] = await db
+      .select()
+      .from(schema.courses)
+      .where(
+        and(eq(schema.courses.id, parsed.data.courseId), eq(schema.courses.tenantId, tenant.id)),
+      )
+      .limit(1);
+
+    if (!course) {
+      return c.json(
+        { success: false, error: { code: "NOT_FOUND", message: "Course not found." } },
+        404,
+      );
+    }
+
+    const [existing] = await db
+      .select()
+      .from(schema.enrollments)
+      .where(
+        and(
+          eq(schema.enrollments.tenantId, tenant.id),
+          eq(schema.enrollments.studentId, student.id),
+          eq(schema.enrollments.courseId, course.id),
+        ),
+      )
+      .limit(1);
+
+    if (existing) {
+      return c.json({ success: true, data: { enrollment: existing, alreadyEnrolled: true } });
+    }
+
+    const suffix = Date.now().toString().slice(-8);
+    const razorpayOrderId = `order_demo_${suffix}`;
+    const razorpayPaymentId = `pay_demo_${suffix}`;
+
+    const [created] = await db
+      .insert(schema.enrollments)
+      .values({
+        tenantId: tenant.id,
+        studentId: student.id,
+        courseId: course.id,
+        amountInr: course.priceInr,
+        paymentProvider: "razorpay_demo",
+        razorpayOrderId,
+        razorpayPaymentId,
+        paymentMethod: parsed.data.paymentMethod,
+        status: "active",
+      })
+      .returning();
+
+    return c.json({ success: true, data: { enrollment: created, alreadyEnrolled: false } }, 201);
+  });
+
+  // Real Email OTP: send & verify via SMTP + Neon DB
+  router.post("/auth/send-email-otp", async (c) => {
+    const parsed = z
+      .object({
+        email: z.string().trim().toLowerCase().email(),
+        purpose: z.enum(["auth", "verify_email"]).optional(),
+      })
+      .safeParse(await c.req.json().catch(() => ({})));
+
+    if (!parsed.success) {
+      return c.json(
+        { success: false, error: { code: "VALIDATION_ERROR", message: "Enter a valid email address." } },
+        400,
+      );
+    }
+
+    const db = getDb();
+
+    // Strict 60-second cooldown per email to prevent spam or duplicate sends
+    const [recentOtp] = await db
+      .select({ id: schema.emailOtps.id })
+      .from(schema.emailOtps)
+      .where(
+        and(
+          eq(schema.emailOtps.email, parsed.data.email),
+          sql`${schema.emailOtps.createdAt} > NOW() - interval '60 seconds'`,
+        ),
+      )
+      .limit(1);
+
+    if (recentOtp) {
+      return c.json(
+        {
+          success: false,
+          error: {
+            code: "OTP_COOLDOWN",
+            message: "OTP already sent! Please wait 60 seconds before requesting a new code.",
+          },
+        },
+        429,
+      );
+    }
+
+    const otpCode = String(crypto.randomInt(100000, 999999));
+    const purpose = parsed.data.purpose ?? "auth";
+    const expiresAtIst = new Date(Date.now() + 15 * 60 * 1000).toLocaleTimeString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+
+    await db.insert(schema.emailOtps).values({
+      email: parsed.data.email,
+      otpCode,
+      purpose,
+      used: false,
+      expiresAt: sql`NOW() + interval '15 minutes'`,
+    });
+
+    try {
+      await sendEmailOtpMail({ to: parsed.data.email, otpCode, purpose, expiresAtIst });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to send OTP email.";
+      return c.json(
+        { success: false, error: { code: "EMAIL_SEND_FAILED", message: msg } },
+        502,
+      );
+    }
+
+    return c.json({
+      success: true,
+      data: {
+        sent: true,
+        email: parsed.data.email,
+        expiresInMinutes: 15,
+        expiresAtIst,
+      },
+    });
+  });
+
+  router.post("/auth/verify-email-otp", async (c) => {
+    const parsed = z
+      .object({
+        email: z.string().trim().toLowerCase().email(),
+        otpCode: z.string().trim().regex(/^\d{6}$/),
+      })
+      .safeParse(await c.req.json().catch(() => ({})));
+
+    if (!parsed.success) {
+      return c.json(
+        { success: false, error: { code: "VALIDATION_ERROR", message: "Enter a valid 6-digit OTP." } },
+        400,
+      );
+    }
+
+    const db = getDb();
+    const [matched] = await db
+      .select()
+      .from(schema.emailOtps)
+      .where(
+        and(
+          eq(schema.emailOtps.email, parsed.data.email),
+          eq(schema.emailOtps.otpCode, parsed.data.otpCode),
+          eq(schema.emailOtps.used, false),
+          sql`${schema.emailOtps.expiresAt} > NOW()`,
+        ),
+      )
+      .orderBy(desc(schema.emailOtps.createdAt))
+      .limit(1);
+
+    if (!matched) {
+      return c.json(
+        {
+          success: false,
+          error: { code: "INVALID_OTP", message: "Invalid or expired OTP. Please check your inbox." },
+        },
+        400,
+      );
+    }
+
+    await db
+      .update(schema.emailOtps)
+      .set({ used: true })
+      .where(eq(schema.emailOtps.id, matched.id));
+
+    return c.json({ success: true, data: { verified: true } });
+  });
+
+  // Check if a phone number or email is already registered in Neon DB (supports linked phone + email)
+  router.post("/auth/check-account", async (c) => {
+    const parsed = z
+      .object({
+        phone: z.string().trim().optional(),
+        email: z.string().trim().toLowerCase().email().optional(),
+      })
+      .refine((v) => Boolean(v.phone || v.email), { message: "Provide phone or email." })
+      .safeParse(await c.req.json().catch(() => ({})));
+
+    if (!parsed.success) {
+      return c.json(
+        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid phone or email." } },
+        400,
+      );
+    }
+
+    const db = getDb();
+    const { tenant } = await resolveDemoActor(db, c.req.header("x-tenant-code"));
+
+    const tenantUsers = await db
+      .select({
+        id: schema.users.id,
+        fullName: schema.users.fullName,
+        email: schema.users.email,
+        phone: schema.users.phone,
+      })
+      .from(schema.users)
+      .where(eq(schema.users.tenantId, tenant.id));
+
+    if (parsed.data.email) {
+      const targetEmail = parsed.data.email.toLowerCase();
+      const foundByEmail = tenantUsers.find(
+        (u) =>
+          !u.email.endsWith("@pending.devsamp.local") &&
+          u.email.trim().toLowerCase() === targetEmail,
+      );
+      if (foundByEmail) {
+        await Promise.all([
+          db
+            .update(schema.users)
+            .set({ lastLoginAt: new Date() })
+            .where(eq(schema.users.id, foundByEmail.id)),
+          db.insert(schema.loginLogs).values({
+            tenantId: tenant.id,
+            userId: foundByEmail.id,
+            fullName: foundByEmail.fullName,
+            contact: foundByEmail.email,
+            method: "email",
+          }),
+        ]).catch(() => undefined);
+      }
+      return c.json({
+        success: true,
+        data: { exists: Boolean(foundByEmail), user: foundByEmail ?? null },
+      });
+    }
+
+    const normalizedDigits = (parsed.data.phone ?? "").replace(/\D/g, "").slice(-10);
+    const foundByPhone = tenantUsers.find(
+      (u) => (u.phone ?? "").replace(/\D/g, "").slice(-10) === normalizedDigits,
+    );
+
+    if (foundByPhone) {
+      await Promise.all([
+        db
+          .update(schema.users)
+          .set({ lastLoginAt: new Date() })
+          .where(eq(schema.users.id, foundByPhone.id)),
+        db.insert(schema.loginLogs).values({
+          tenantId: tenant.id,
+          userId: foundByPhone.id,
+          fullName: foundByPhone.fullName,
+          contact: foundByPhone.phone ?? normalizedDigits,
+          method: "phone",
+        }),
+      ]).catch(() => undefined);
+    }
+
+    return c.json({
+      success: true,
+      data: { exists: Boolean(foundByPhone), user: foundByPhone ?? null },
+    });
+  });
+
+  // Register a new student account in Neon DB (passwordless OTP flow)
+  router.post("/auth/register", async (c) => {
+    const parsed = z
+      .object({
+        fullName: z.string().trim().min(2).max(120),
+        phone: z.string().trim().optional(),
+        email: z.string().trim().toLowerCase().email().optional(),
+      })
+      .refine((v) => Boolean(v.phone || v.email), { message: "Provide phone or email." })
+      .safeParse(await c.req.json().catch(() => ({})));
+
+    if (!parsed.success) {
+      return c.json(
+        {
+          success: false,
+          error: { code: "VALIDATION_ERROR", message: "Enter your full name and valid contact." },
+        },
+        400,
+      );
+    }
+
+    const db = getDb();
+    const { tenant } = await resolveDemoActor(db, c.req.header("x-tenant-code"), c.req.header("x-user-id"));
+    const digits = (parsed.data.phone ?? "").replace(/\D/g, "").slice(-10);
+
+    // Enforce duplicate prevention on both email and phone
+    const existingUsers = await db
+      .select({
+        id: schema.users.id,
+        email: schema.users.email,
+        phone: schema.users.phone,
+      })
+      .from(schema.users)
+      .where(eq(schema.users.tenantId, tenant.id));
+
+    if (parsed.data.email) {
+      const dupEmail = existingUsers.find(
+        (u) => u.email.toLowerCase() === parsed.data.email!.toLowerCase(),
+      );
+      if (dupEmail) {
+        return c.json(
+          {
+            success: false,
+            error: {
+              code: "CONFLICT",
+              message: "This email is already registered. Please sign in instead.",
+            },
+          },
+          409,
+        );
+      }
+    }
+
+    if (digits) {
+      const dupPhone = existingUsers.find(
+        (u) => (u.phone ?? "").replace(/\D/g, "").slice(-10) === digits,
+      );
+      if (dupPhone) {
+        return c.json(
+          {
+            success: false,
+            error: {
+              code: "CONFLICT",
+              message: "This mobile number is already registered. Please sign in instead.",
+            },
+          },
+          409,
+        );
+      }
+    }
+
+    const placeholderEmail =
+      parsed.data.email ?? `student-${digits || Date.now()}@pending.devsamp.local`;
+
+    const [created] = await db
+      .insert(schema.users)
+      .values({
+        tenantId: tenant.id,
+        fullName: parsed.data.fullName,
+        phone: digits ? `+91 ${digits}` : null,
+        email: placeholderEmail,
+        role: "student",
+        batchName: "CS Foundation — Batch A",
+        rollNumber: `DS-2026-${Math.floor(100 + Math.random() * 899)}`,
+      })
+      .returning({
+        id: schema.users.id,
+        fullName: schema.users.fullName,
+        email: schema.users.email,
+        phone: schema.users.phone,
+        rollNumber: schema.users.rollNumber,
+        batchName: schema.users.batchName,
+      });
+
+    return c.json({ success: true, data: created }, 201);
+  });
 
   // Join institute by code (verified against DB)
   router.post("/auth/join-institute", async (c) => {
@@ -106,35 +658,101 @@ export function createStudentPortalRoutes(): Hono {
   // Home dashboard aggregate
   router.get("/student/home", async (c) => {
     const db = getDb();
-    const { tenant, student } = await resolveDemoActor(db, c.req.header("x-tenant-code"));
+    const { tenant, student } = await resolveDemoActor(
+      db,
+      c.req.header("x-tenant-code"),
+      c.req.header("x-user-id"),
+    );
+    const requestedCourseId = c.req.header("x-course-id")?.trim();
 
-    const [courseRows, liveRows, assignmentRows, testRows, notifRows, scheduleRows] =
-      await Promise.all([
-        db.select().from(schema.courses).where(eq(schema.courses.tenantId, tenant.id)),
-        db.select().from(schema.liveClasses).where(eq(schema.liveClasses.tenantId, tenant.id)),
-        db.select().from(schema.assignments).where(eq(schema.assignments.tenantId, tenant.id)),
-        db.select().from(schema.tests).where(eq(schema.tests.tenantId, tenant.id)),
-        db
+    const [
+      courseRows,
+      enrollmentRows,
+      liveRows,
+      assignmentRows,
+      testRows,
+      notifRows,
+      scheduleRows,
+      attendanceRows,
+    ] = await Promise.all([
+      db.select().from(schema.courses).where(eq(schema.courses.tenantId, tenant.id)),
+      db
+        .select()
+        .from(schema.enrollments)
+        .where(
+          and(
+            eq(schema.enrollments.tenantId, tenant.id),
+            eq(schema.enrollments.studentId, student.id),
+          ),
+        ),
+      db.select().from(schema.liveClasses).where(eq(schema.liveClasses.tenantId, tenant.id)),
+      db.select().from(schema.assignments).where(eq(schema.assignments.tenantId, tenant.id)),
+      db.select().from(schema.tests).where(eq(schema.tests.tenantId, tenant.id)),
+      db
+        .select()
+        .from(schema.notifications)
+        .where(eq(schema.notifications.tenantId, tenant.id))
+        .orderBy(desc(schema.notifications.createdAt)),
+      db
+        .select()
+        .from(schema.timetableSlots)
+        .where(
+          and(
+            eq(schema.timetableSlots.tenantId, tenant.id),
+            eq(schema.timetableSlots.dayOfWeek, "Mon"),
+          ),
+        )
+        .orderBy(asc(schema.timetableSlots.sortOrder)),
+      db
+        .select()
+        .from(schema.attendanceRecords)
+        .where(
+          and(
+            eq(schema.attendanceRecords.tenantId, tenant.id),
+            eq(schema.attendanceRecords.studentId, student.id),
+          ),
+        ),
+    ]);
+
+    const enrolledIds = new Set(enrollmentRows.map((e) => e.courseId));
+    const enrolledCourses = courseRows.filter((cr) => enrolledIds.has(cr.id));
+    const activeCourse =
+      (requestedCourseId ? enrolledCourses.find((cr) => cr.id === requestedCourseId) : null) ??
+      enrolledCourses[0] ??
+      null;
+
+    const latestLessons = activeCourse
+      ? await db
           .select()
-          .from(schema.notifications)
-          .where(eq(schema.notifications.tenantId, tenant.id))
-          .orderBy(desc(schema.notifications.createdAt)),
-        db
-          .select()
-          .from(schema.timetableSlots)
+          .from(schema.lessons)
           .where(
             and(
-              eq(schema.timetableSlots.tenantId, tenant.id),
-              eq(schema.timetableSlots.dayOfWeek, "Mon"),
+              eq(schema.lessons.tenantId, tenant.id),
+              eq(schema.lessons.courseId, activeCourse.id),
             ),
           )
-          .orderBy(asc(schema.timetableSlots.sortOrder)),
-      ]);
+          .orderBy(desc(schema.lessons.createdAt))
+          .limit(5)
+      : [];
 
-    const avgProgress =
-      courseRows.length > 0
+    const scopedLive = activeCourse
+      ? liveRows.filter((l) => l.courseId === activeCourse.id)
+      : [];
+    const scopedAssignments = activeCourse
+      ? assignmentRows.filter((a) => a.courseId === activeCourse.id)
+      : [];
+
+    const presentCount = attendanceRows.filter((a) => a.status === "present").length;
+    const attendancePercent =
+      attendanceRows.length > 0 ? Math.round((presentCount / attendanceRows.length) * 100) : 92;
+    const completedTests = testRows.filter((t) => t.bestScore !== null);
+    const avgTestScore =
+      completedTests.length > 0
         ? Math.round(
-            courseRows.reduce((sum, item) => sum + item.progressPercent, 0) / courseRows.length,
+            completedTests.reduce(
+              (sum, t) => sum + Math.round(((t.bestScore ?? 0) / Math.max(1, t.totalMarks)) * 100),
+              0,
+            ) / completedTests.length,
           )
         : 0;
 
@@ -155,18 +773,125 @@ export function createStudentPortalRoutes(): Hono {
           rollNumber: student.rollNumber,
           batchName: student.batchName,
         },
+        activeCourse,
+        enrolledCount: enrolledCourses.length,
         metrics: {
-          progressPercent: avgProgress,
-          pendingTasks: assignmentRows.filter((a) => a.status === "pending").length,
+          progressPercent: activeCourse ? activeCourse.progressPercent : 0,
+          pendingTasks: scopedAssignments.filter((a) => a.status === "pending").length,
           dueTests: testRows.filter((t) => t.status !== "completed").length,
           unreadNotifications: notifRows.filter((n) => !n.isRead).length,
         },
-        featuredLiveClass: liveRows.find((l) => l.status === "live") ?? liveRows[0] ?? null,
-        continueCourses: courseRows,
+        courseOverviewStats: {
+          lessonsCompleted: activeCourse?.completedLessons ?? 0,
+          totalLessons: activeCourse?.totalLessons ?? 0,
+          attendancePercent,
+          testsCompleted: completedTests.length,
+          avgTestScore,
+        },
+        latestLessons,
+        featuredLiveClass:
+          scopedLive.find((l) => l.status === "live") ?? scopedLive[0] ?? null,
+        continueCourses: activeCourse ? [activeCourse] : [],
         todaySchedule: scheduleRows,
-        pendingAssignments: assignmentRows.filter((a) => a.status === "pending"),
+        pendingAssignments: scopedAssignments.filter((a) => a.status === "pending"),
         upcomingTests: testRows.filter((t) => t.status !== "completed"),
-        announcements: notifRows.slice(0, 3),
+        announcements: notifRows.slice(0, 4),
+      },
+    });
+  });
+
+  // Single-Course Learning Hub (Syllabus + Lessons + Materials + Assignments + Doubts for active course ONLY)
+  router.get("/student/course-learning", async (c) => {
+    const db = getDb();
+    const { tenant, student } = await resolveDemoActor(
+      db,
+      c.req.header("x-tenant-code"),
+      c.req.header("x-user-id"),
+    );
+    const requestedCourseId = c.req.header("x-course-id")?.trim();
+
+    const enrollmentRows = await db
+      .select()
+      .from(schema.enrollments)
+      .where(
+        and(
+          eq(schema.enrollments.tenantId, tenant.id),
+          eq(schema.enrollments.studentId, student.id),
+        ),
+      );
+
+    const targetCourseId =
+      (requestedCourseId && enrollmentRows.some((e) => e.courseId === requestedCourseId)
+        ? requestedCourseId
+        : enrollmentRows[0]?.courseId) ?? null;
+
+    if (!targetCourseId) {
+      return c.json({
+        success: true,
+        data: { course: null, lessons: [], materials: [], assignments: [], doubts: [] },
+      });
+    }
+
+    const [[course], lessons, materials, assignments, doubts] = await Promise.all([
+      db
+        .select()
+        .from(schema.courses)
+        .where(and(eq(schema.courses.id, targetCourseId), eq(schema.courses.tenantId, tenant.id)))
+        .limit(1),
+      db
+        .select()
+        .from(schema.lessons)
+        .where(
+          and(
+            eq(schema.lessons.courseId, targetCourseId),
+            eq(schema.lessons.tenantId, tenant.id),
+          ),
+        )
+        .orderBy(asc(schema.lessons.sortOrder)),
+      db
+        .select()
+        .from(schema.studyMaterials)
+        .where(eq(schema.studyMaterials.tenantId, tenant.id)),
+      db
+        .select()
+        .from(schema.assignments)
+        .where(
+          and(
+            eq(schema.assignments.courseId, targetCourseId),
+            eq(schema.assignments.tenantId, tenant.id),
+          ),
+        ),
+      db
+        .select()
+        .from(schema.doubts)
+        .where(
+          and(
+            eq(schema.doubts.tenantId, tenant.id),
+            eq(schema.doubts.studentId, student.id),
+          ),
+        )
+        .orderBy(desc(schema.doubts.createdAt)),
+    ]);
+
+    const courseMaterials = materials.filter(
+      (m) => m.courseId === targetCourseId || m.courseId === null,
+    );
+    const courseDoubts = course
+      ? doubts.filter(
+          (d) =>
+            d.courseName.toLowerCase() === course.title.toLowerCase() ||
+            d.courseName.toLowerCase().includes(course.category.toLowerCase()),
+        )
+      : doubts;
+
+    return c.json({
+      success: true,
+      data: {
+        course: course ?? null,
+        lessons,
+        materials: courseMaterials,
+        assignments,
+        doubts: courseDoubts.length > 0 ? courseDoubts : doubts,
       },
     });
   });
@@ -277,14 +1002,22 @@ export function createStudentPortalRoutes(): Hono {
     return c.json({ success: true, data: { lesson: updated, progressPercent } });
   });
 
-  // Live classes
+  // Live classes (scoped strictly to active courseId when provided)
   router.get("/student/live-classes", async (c) => {
     const db = getDb();
     const { tenant } = await resolveDemoActor(db, c.req.header("x-tenant-code"));
+    const requestedCourseId = c.req.header("x-course-id")?.trim();
     const rows = await db
       .select()
       .from(schema.liveClasses)
-      .where(eq(schema.liveClasses.tenantId, tenant.id));
+      .where(
+        requestedCourseId
+          ? and(
+              eq(schema.liveClasses.tenantId, tenant.id),
+              eq(schema.liveClasses.courseId, requestedCourseId),
+            )
+          : eq(schema.liveClasses.tenantId, tenant.id),
+      );
     return c.json({ success: true, data: rows });
   });
 
@@ -414,11 +1147,29 @@ export function createStudentPortalRoutes(): Hono {
     return c.json({ success: true, data: created }, 201);
   });
 
-  // Tests
+  // Tests (scoped to active course subject/category when x-course-id is provided)
   router.get("/student/tests", async (c) => {
     const db = getDb();
     const { tenant } = await resolveDemoActor(db, c.req.header("x-tenant-code"));
+    const requestedCourseId = c.req.header("x-course-id")?.trim();
     const rows = await db.select().from(schema.tests).where(eq(schema.tests.tenantId, tenant.id));
+    if (requestedCourseId) {
+      const [course] = await db
+        .select({ title: schema.courses.title, category: schema.courses.category })
+        .from(schema.courses)
+        .where(and(eq(schema.courses.id, requestedCourseId), eq(schema.courses.tenantId, tenant.id)))
+        .limit(1);
+      if (course) {
+        const matched = rows.filter(
+          (t) =>
+            t.subjectName.toLowerCase().includes(course.category.toLowerCase()) ||
+            course.title.toLowerCase().includes(t.subjectName.toLowerCase()),
+        );
+        if (matched.length > 0) {
+          return c.json({ success: true, data: matched });
+        }
+      }
+    }
     return c.json({ success: true, data: rows });
   });
 
@@ -674,10 +1425,33 @@ export function createStudentPortalRoutes(): Hono {
     return c.json({ success: true, data: updated ?? null });
   });
 
+  router.post("/student/notifications/read-all", async (c) => {
+    const db = getDb();
+    const { tenant } = await resolveDemoActor(db, c.req.header("x-tenant-code"));
+    await db
+      .update(schema.notifications)
+      .set({ isRead: true })
+      .where(eq(schema.notifications.tenantId, tenant.id));
+    return c.json({ success: true, data: { updated: true } });
+  });
+
+  router.post("/student/notifications/clear-read", async (c) => {
+    const db = getDb();
+    const { tenant } = await resolveDemoActor(db, c.req.header("x-tenant-code"));
+    await db
+      .delete(schema.notifications)
+      .where(and(eq(schema.notifications.tenantId, tenant.id), eq(schema.notifications.isRead, true)));
+    return c.json({ success: true, data: { cleared: true } });
+  });
+
   // Profile
   router.get("/student/profile", async (c) => {
     const db = getDb();
-    const { tenant, student } = await resolveDemoActor(db, c.req.header("x-tenant-code"));
+    const { tenant, student } = await resolveDemoActor(
+      db,
+      c.req.header("x-tenant-code"),
+      c.req.header("x-user-id"),
+    );
     return c.json({ success: true, data: { tenant, student } });
   });
 
@@ -685,8 +1459,14 @@ export function createStudentPortalRoutes(): Hono {
     const parsed = z
       .object({
         fullName: z.string().trim().min(2).max(120).optional(),
-        phone: z.string().trim().min(5).max(30).optional(),
+        phone: z.string().trim().max(30).optional(),
+        email: z.string().trim().toLowerCase().email().optional(),
+        batchName: z.string().trim().max(120).optional(),
+        guardianName: z.string().trim().max(120).optional(),
+        guardianPhone: z.string().trim().max(30).optional(),
+        guardianRelation: z.string().trim().max(40).optional(),
         language: z.string().trim().min(2).max(30).optional(),
+        notificationsEnabled: z.boolean().optional(),
       })
       .safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) {
@@ -697,10 +1477,74 @@ export function createStudentPortalRoutes(): Hono {
     }
 
     const db = getDb();
-    const { tenant, student } = await resolveDemoActor(db, c.req.header("x-tenant-code"));
+    const { tenant, student } = await resolveDemoActor(
+      db,
+      c.req.header("x-tenant-code"),
+      c.req.header("x-user-id"),
+    );
+
+    const updateData = { ...parsed.data };
+    if (updateData.phone) {
+      const digits = updateData.phone.replace(/\D/g, "").slice(-10);
+      if (digits.length === 10) {
+        updateData.phone = `+91 ${digits}`;
+      }
+    }
+
+    if (updateData.email || updateData.phone) {
+      const tenantUsers = await db
+        .select({
+          id: schema.users.id,
+          email: schema.users.email,
+          phone: schema.users.phone,
+        })
+        .from(schema.users)
+        .where(eq(schema.users.tenantId, tenant.id));
+
+      if (updateData.email) {
+        const targetEmail = updateData.email.toLowerCase();
+        const conflict = tenantUsers.find(
+          (u) => u.id !== student.id && u.email.trim().toLowerCase() === targetEmail,
+        );
+        if (conflict) {
+          return c.json(
+            {
+              success: false,
+              error: {
+                code: "CONFLICT",
+                message: "This email is already linked to another account.",
+              },
+            },
+            409,
+          );
+        }
+      }
+
+      if (updateData.phone) {
+        const targetDigits = updateData.phone.replace(/\D/g, "").slice(-10);
+        const conflict = tenantUsers.find(
+          (u) =>
+            u.id !== student.id &&
+            (u.phone ?? "").replace(/\D/g, "").slice(-10) === targetDigits,
+        );
+        if (conflict) {
+          return c.json(
+            {
+              success: false,
+              error: {
+                code: "CONFLICT",
+                message: "This mobile number is already linked to another account.",
+              },
+            },
+            409,
+          );
+        }
+      }
+    }
+
     const [updated] = await db
       .update(schema.users)
-      .set({ ...parsed.data, updatedAt: new Date() })
+      .set({ ...updateData, updatedAt: new Date() })
       .where(and(eq(schema.users.id, student.id), eq(schema.users.tenantId, tenant.id)))
       .returning();
     return c.json({ success: true, data: updated });
@@ -747,6 +1591,107 @@ export function createStudentPortalRoutes(): Hono {
         ...parsed.data,
       })
       .returning();
+    return c.json({ success: true, data: created }, 201);
+  });
+
+  // Public Student Reviews & Rating System (persisted in Neon DB)
+  router.get("/explore/reviews", async (c) => {
+    const db = getDb();
+    const { tenant } = await resolveDemoActor(db, c.req.header("x-tenant-code"));
+
+    let rows = await db
+      .select()
+      .from(schema.studentReviews)
+      .where(eq(schema.studentReviews.tenantId, tenant.id))
+      .orderBy(desc(schema.studentReviews.createdAt));
+
+    if (rows.length === 0) {
+      await db.insert(schema.studentReviews).values([
+        {
+          tenantId: tenant.id,
+          reviewerName: "Aarav Mehta",
+          courseTitle: "CS Foundation — Batch A",
+          rating: 5,
+          comment:
+            "Daily live classes, crisp PDF notes, and instant doubt resolution helped me stay consistent every week.",
+        },
+        {
+          tenantId: tenant.id,
+          reviewerName: "Priya Sharma",
+          courseTitle: "Backend Engineering & SQL",
+          rating: 5,
+          comment:
+            "The mock test analytics and chapter-wise video library feel super smooth on both web and mobile.",
+        },
+        {
+          tenantId: tenant.id,
+          reviewerName: "Rohan Verma",
+          courseTitle: "System Design & Cloud",
+          rating: 4,
+          comment:
+            "Clear explanations from faculty and well-organized syllabus milestones. Great learning experience!",
+        },
+      ]);
+      rows = await db
+        .select()
+        .from(schema.studentReviews)
+        .where(eq(schema.studentReviews.tenantId, tenant.id))
+        .orderBy(desc(schema.studentReviews.createdAt));
+    }
+
+    const totalCount = rows.length;
+    const avg =
+      totalCount > 0
+        ? Number((rows.reduce((sum, r) => sum + r.rating, 0) / totalCount).toFixed(1))
+        : 5.0;
+
+    return c.json({
+      success: true,
+      data: {
+        averageRating: avg,
+        totalCount,
+        reviews: rows,
+      },
+    });
+  });
+
+  router.post("/explore/reviews", async (c) => {
+    const parsed = z
+      .object({
+        reviewerName: z.string().trim().min(2).max(80),
+        courseTitle: z.string().trim().min(2).max(120).optional(),
+        rating: z.number().int().min(1).max(5),
+        comment: z.string().trim().min(5).max(600),
+      })
+      .safeParse(await c.req.json().catch(() => ({})));
+
+    if (!parsed.success) {
+      return c.json(
+        {
+          success: false,
+          error: {
+            code: "VALIDATION_ERROR",
+            message: "Enter your name, star rating (1-5), and a short review.",
+          },
+        },
+        400,
+      );
+    }
+
+    const db = getDb();
+    const { tenant } = await resolveDemoActor(db, c.req.header("x-tenant-code"));
+
+    const [created] = await db
+      .insert(schema.studentReviews)
+      .values({
+        tenantId: tenant.id,
+        reviewerName: parsed.data.reviewerName,
+        courseTitle: parsed.data.courseTitle ?? "DevSamp Coaching",
+        rating: parsed.data.rating,
+        comment: parsed.data.comment,
+      })
+      .returning();
+
     return c.json({ success: true, data: created }, 201);
   });
 

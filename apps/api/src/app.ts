@@ -3,6 +3,7 @@ import { cors } from "hono/cors";
 import type { ApiSuccessResponse, HealthCheckStatus } from "@devsamp/types";
 import { PLATFORM_NAME } from "@devsamp/config";
 import { createStudentPortalRoutes } from "./modules/student-portal/student-portal.routes.js";
+import { createAdminErpRoutes } from "./modules/admin-erp/admin-erp.routes.js";
 
 /**
  * Modular-monolith API application.
@@ -16,7 +17,7 @@ export function createApp(): Hono {
     cors({
       origin: "*",
       allowMethods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
-      allowHeaders: ["Content-Type", "Authorization", "x-tenant-code"],
+      allowHeaders: ["Content-Type", "Authorization", "x-tenant-code", "x-user-id", "x-course-id"],
     }),
   );
 
@@ -33,6 +34,7 @@ export function createApp(): Hono {
   });
 
   app.route("/api/v1", createStudentPortalRoutes());
+  app.route("/api/v1/admin", createAdminErpRoutes());
 
   app.onError((err, c) => {
     console.error("API Error:", err);

@@ -46,6 +46,7 @@ Thumbs.db
 .idea/
 
 # Misc
+Files/
 *.tsbuildinfo
 next-env.d.ts
 .vercel/

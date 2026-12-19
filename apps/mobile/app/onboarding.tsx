@@ -1,35 +1,50 @@
 import React, { useState } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AnimatedPressable, FadeSlideIn } from "../components/Motion";
 import { colors, radius, spacing } from "../theme/tokens";
+import LOGO_HORIZONTAL from "../assets/brand/logo-horizontal.png";
 
-const SLIDES = [
+type IconName = React.ComponentProps<typeof Ionicons>["name"];
+
+const SLIDES: Array<{
+  icon: IconName;
+  eyebrow: string;
+  title: string;
+  body: string;
+  tintBg: string;
+  tintFg: string;
+}> = [
   {
-    icon: "📚",
+    icon: "school-outline",
     eyebrow: "Welcome to DevSamp",
-    title: "Your coaching institute in one clean app",
-    body: "Access recorded lectures, live classes, study notes, assignments, tests, and fees from one connected workspace.",
+    title: "Your entire coaching institute in one app",
+    body: "Access recorded lectures, live classes, study notes, assignments, tests, and fees in a single clean workspace.",
+    tintBg: colors.primarySoft,
+    tintFg: colors.primary,
   },
   {
-    icon: "🎬",
+    icon: "play-circle-outline",
     eyebrow: "Learn Anywhere",
-    title: "Watch recorded & live classes seamlessly",
-    body: "Pick up right where you left off with structured chapters, instant notes, and real-time class reminders.",
+    title: "Stream recorded & live classes smoothly",
+    body: "Pick up right where you left off with structured chapters, instant notes, and timely class reminders.",
+    tintBg: colors.successSoft,
+    tintFg: colors.success,
   },
   {
-    icon: "📈",
+    icon: "analytics-outline",
     eyebrow: "Track Progress",
     title: "Stay ahead on tests & attendance",
-    body: "Measure accuracy, review detailed answer explanations, submit assignments, and track attendance effortlessly.",
+    body: "Review detailed answer explanations, submit assignments on time, and watch your accuracy climb.",
+    tintBg: colors.warningSoft,
+    tintFg: colors.warning,
   },
 ];
 
-import LOGO_HORIZONTAL from "../assets/brand/logo-horizontal.png";
-
 /**
- * 2–4. Onboarding Flow (Welcome, Learn Anywhere, Track Progress).
+ * 2–4. Onboarding Flow — crisp vector artwork, generous button padding, smooth transitions.
  */
 export default function OnboardingScreen() {
   const router = useRouter();
@@ -40,7 +55,7 @@ export default function OnboardingScreen() {
     if (step < SLIDES.length - 1) {
       setStep((prev) => prev + 1);
     } else {
-      router.push("/join-institute");
+      router.push("/login");
     }
   };
 
@@ -58,9 +73,9 @@ export default function OnboardingScreen() {
         </AnimatedPressable>
       </View>
 
-      <FadeSlideIn key={step} style={styles.cardWrap}>
-        <View style={styles.iconCircle}>
-          <Text style={styles.icon}>{current.icon}</Text>
+      <FadeSlideIn key={step} style={styles.center}>
+        <View style={[styles.iconOuter, { backgroundColor: current.tintBg }]}>
+          <Ionicons name={current.icon} size={46} color={current.tintFg} />
         </View>
         <Text style={styles.eyebrow}>{current.eyebrow}</Text>
         <Text style={styles.title}>{current.title}</Text>
@@ -79,8 +94,9 @@ export default function OnboardingScreen() {
 
         <AnimatedPressable onPress={handleNext} style={styles.primaryBtn}>
           <Text style={styles.primaryText}>
-            {step === SLIDES.length - 1 ? "Join your institute" : "Continue"}
+            {step === SLIDES.length - 1 ? "Get started" : "Continue"}
           </Text>
+          <Ionicons name="arrow-forward" size={18} color={colors.onPrimary} />
         </AnimatedPressable>
 
         <AnimatedPressable onPress={() => router.push("/login")} style={styles.secondaryBtn}>
@@ -94,14 +110,16 @@ export default function OnboardingScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.canvas,
+    backgroundColor: colors.surface,
     justifyContent: "space-between",
-    padding: spacing.xxl,
+    paddingHorizontal: spacing.xxl,
+    paddingVertical: spacing.xl,
   },
   topRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    minHeight: 44,
   },
   logo: {
     width: 156,
@@ -109,50 +127,52 @@ const styles = StyleSheet.create({
   },
   skipBtn: {
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.sm,
   },
   skipText: {
     fontSize: 14,
     fontWeight: "600",
     color: colors.muted,
   },
-  cardWrap: {
+  center: {
     alignItems: "center",
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.sm,
     gap: spacing.md,
   },
-  iconCircle: {
-    width: 108,
-    height: 108,
-    borderRadius: 32,
-    backgroundColor: colors.primaryContainer,
+  iconOuter: {
+    width: 104,
+    height: 104,
+    borderRadius: 28,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: spacing.sm,
   },
-  icon: { fontSize: 48 },
   eyebrow: {
-    fontSize: 13,
-    fontWeight: "600",
+    fontSize: 12,
+    fontWeight: "700",
     color: colors.primary,
     textTransform: "uppercase",
-    letterSpacing: 0.6,
+    letterSpacing: 1,
   },
   title: {
-    fontSize: 26,
+    fontSize: 25,
     fontWeight: "700",
     color: colors.text,
     textAlign: "center",
-    lineHeight: 34,
+    lineHeight: 33,
+    letterSpacing: -0.4,
   },
   body: {
     fontSize: 15,
     color: colors.muted,
     textAlign: "center",
-    lineHeight: 22,
+    lineHeight: 23,
+    maxWidth: 340,
   },
   footer: {
     gap: spacing.md,
+    paddingBottom: spacing.sm,
   },
   dots: {
     flexDirection: "row",
@@ -161,22 +181,26 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   dot: {
-    height: 8,
+    height: 7,
     borderRadius: radius.full,
   },
   dotActive: {
-    width: 24,
+    width: 26,
     backgroundColor: colors.primary,
   },
   dotIdle: {
-    width: 8,
+    width: 7,
     backgroundColor: colors.borderStrong,
   },
   primaryBtn: {
+    minHeight: 52,
+    paddingHorizontal: spacing.xl,
     backgroundColor: colors.primary,
-    paddingVertical: 15,
     borderRadius: radius.md,
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
   },
   primaryText: {
     color: colors.onPrimary,
@@ -184,15 +208,17 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   secondaryBtn: {
+    minHeight: 50,
+    paddingHorizontal: spacing.xl,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: 14,
+    borderColor: colors.borderStrong,
     borderRadius: radius.md,
     alignItems: "center",
+    justifyContent: "center",
   },
   secondaryText: {
-    color: colors.text,
+    color: colors.textSecondary,
     fontSize: 14,
     fontWeight: "600",
   },

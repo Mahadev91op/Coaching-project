@@ -6,7 +6,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AnimatedPressable, FadeSlideIn, SkeletonCard } from "../../components/Motion";
 import { ErrorState, ScreenHeader, StatusBadge } from "../../components/UI";
 import { apiRequest } from "../../lib/api";
-import { colors, radius, spacing } from "../../theme/tokens";
+import { useTabBarScroll } from "../../lib/tabBarScroll";
+import { cardShadow, colors, radius, spacing } from "../../theme/tokens";
 
 interface TestItem {
   id: string;
@@ -26,6 +27,7 @@ interface TestItem {
  */
 export default function TestsScreen() {
   const router = useRouter();
+  const scrollCtx = useTabBarScroll();
   const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ["student-tests"],
     queryFn: () => apiRequest<TestItem[]>("/api/v1/student/tests"),
@@ -36,6 +38,9 @@ export default function TestsScreen() {
       <ScreenHeader title="Tests & Exams" subtitle="Quizzes, results & analysis" showBack={false} />
       <ScrollView
         contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={scrollCtx?.onScroll}
         refreshControl={
           <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />
         }
@@ -98,7 +103,7 @@ export default function TestsScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
-  scroll: { padding: spacing.xl, gap: spacing.lg, paddingBottom: 40 },
+  scroll: { padding: spacing.xl, gap: spacing.lg, paddingBottom: 112 },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   card: {
     backgroundColor: colors.surface,
@@ -107,6 +112,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     padding: spacing.xl,
     gap: spacing.sm,
+    ...cardShadow,
   },
   title: { fontSize: 17, fontWeight: "700", color: colors.text },
   sub: { fontSize: 13, color: colors.muted },

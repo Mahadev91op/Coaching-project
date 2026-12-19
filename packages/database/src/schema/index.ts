@@ -40,6 +40,9 @@ export const users = pgTable("users", {
   guardianPhone: text("guardian_phone"),
   guardianRelation: text("guardian_relation"),
   language: text("language").notNull().default("English"),
+  notificationsEnabled: boolean("notifications_enabled").notNull().default(false),
+  passwordHash: text("password_hash"),
+  lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
   status: text("status").notNull().default("active"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -54,11 +57,36 @@ export const courses = pgTable("courses", {
   instructorName: text("instructor_name").notNull(),
   category: text("category").notNull(),
   description: text("description").notNull(),
+  priceInr: integer("price_inr").notNull().default(2499),
+  originalPriceInr: integer("original_price_inr").notNull().default(4999),
+  thumbnailUrl: text("thumbnail_url"),
+  rating: text("rating").notNull().default("4.8"),
+  studentsCount: integer("students_count").notNull().default(1240),
   progressPercent: integer("progress_percent").notNull().default(0),
   totalLessons: integer("total_lessons").notNull().default(0),
   completedLessons: integer("completed_lessons").notNull().default(0),
-  accentColor: text("accent_color").notNull().default("#2563EB"),
+  accentColor: text("accent_color").notNull().default("#155EEF"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const enrollments = pgTable("enrollments", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  studentId: uuid("student_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  courseId: uuid("course_id")
+    .notNull()
+    .references(() => courses.id, { onDelete: "cascade" }),
+  amountInr: integer("amount_inr").notNull(),
+  paymentProvider: text("payment_provider").notNull().default("razorpay_demo"),
+  razorpayOrderId: text("razorpay_order_id").notNull(),
+  razorpayPaymentId: text("razorpay_payment_id").notNull(),
+  paymentMethod: text("payment_method").notNull().default("UPI (Test)"),
+  status: text("status").notNull().default("active"),
+  enrolledAt: timestamp("enrolled_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const lessons = pgTable("lessons", {
@@ -275,4 +303,40 @@ export const supportTickets = pgTable("support_tickets", {
   status: text("status").notNull().default("open"), // open | resolved
   reply: text("reply"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const studentReviews = pgTable("student_reviews", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  reviewerName: text("reviewer_name").notNull(),
+  courseTitle: text("course_title").notNull().default("DevSamp Coaching"),
+  rating: integer("rating").notNull(),
+  comment: text("comment").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const emailOtps = pgTable("email_otps", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  email: text("email").notNull(),
+  otpCode: text("otp_code").notNull(),
+  purpose: text("purpose").notNull().default("auth"), // auth | verify_email
+  used: boolean("used").notNull().default(false),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const loginLogs = pgTable("login_logs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  fullName: text("full_name").notNull(),
+  contact: text("contact").notNull(),
+  method: text("method").notNull().default("phone"), // phone | email
+  loggedInAt: timestamp("logged_in_at", { withTimezone: true }).defaultNow().notNull(),
 });

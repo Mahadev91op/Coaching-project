@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AnimatedPressable, FadeSlideIn, SkeletonCard } from "../components/Motion";
@@ -78,7 +79,11 @@ export default function MaterialsScreen() {
                   <View style={styles.rowBetween}>
                     <StatusBadge label={item.subjectName} tone="primary" />
                     <AnimatedPressable onPress={() => favMutation.mutate(item.id)}>
-                      <Text style={{ fontSize: 18 }}>{item.isFavourite ? "⭐" : "☆"}</Text>
+                      <Ionicons
+                        name={item.isFavourite ? "star" : "star-outline"}
+                        size={22}
+                        color={item.isFavourite ? colors.warning : colors.muted}
+                      />
                     </AnimatedPressable>
                   </View>
                   <Text style={styles.title}>{item.title}</Text>

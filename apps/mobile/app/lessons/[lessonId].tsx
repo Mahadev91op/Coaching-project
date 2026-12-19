@@ -1,5 +1,6 @@
 import React from "react";
 import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -73,7 +74,7 @@ export default function LessonDetailScreen() {
           <>
             <FadeSlideIn>
               <View style={styles.playerBox}>
-                <Text style={{ fontSize: 42 }}>▶️</Text>
+                <Ionicons name="play-circle" size={56} color="#FFFFFF" />
                 <Text style={styles.playerTitle}>Recorded Lesson (YouTube Unlisted)</Text>
                 <Text style={styles.playerMeta}>{data.lesson.durationMinutes} min HD video</Text>
                 <AnimatedPressable
@@ -129,7 +130,7 @@ export default function LessonDetailScreen() {
                     onPress={() => void Linking.openURL(mat.externalUrl)}
                     style={styles.matRow}
                   >
-                    <Text style={{ fontSize: 20 }}>📄</Text>
+                    <Ionicons name="document-text-outline" size={22} color={colors.primary} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.matTitle}>{mat.title}</Text>
                       <Text style={styles.playerMeta}>

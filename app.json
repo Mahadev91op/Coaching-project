@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "b8fde0fb-c203-4bd3-91b3-ac14dcc3172f"
+      }
+    },
+    "android": {
+      "package": "com.mahadev91op.devsampcoachingplatform"
+    }
+  }
+}

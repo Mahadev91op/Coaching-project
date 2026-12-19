@@ -14,7 +14,8 @@ for (const envPath of envCandidates) {
       const eqIdx = trimmed.indexOf("=");
       if (eqIdx === -1) continue;
       const key = trimmed.slice(0, eqIdx).trim();
-      const value = trimmed.slice(eqIdx + 1).trim();
+      const rawValue = trimmed.slice(eqIdx + 1).trim();
+      const value = rawValue.replace(/^["']|["']$/g, "");
       if (key && !(key in process.env)) {
         process.env[key] = value;
       }

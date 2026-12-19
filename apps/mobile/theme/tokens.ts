@@ -1,41 +1,54 @@
 /**
- * Exact design tokens extracted from Stitch DevSamp UI designs.
+ * Official DevSamp Brand + Premium Study SaaS Design Tokens.
+ * Cool Mist Canvas (#EEF2F7) makes Pure White (#FFFFFF) cards pop with depth.
  */
 
 export const colors = {
-  primary: "#2563EB",
+  primary: "#155EEF",
+  primaryDark: "#004EEB",
   onPrimary: "#FFFFFF",
-  primaryContainer: "#EEF0FF",
-  onPrimaryContainer: "#00174B",
+  primarySoft: "#EBF2FF",
+  primaryContainer: "#EBF2FF",
+  primaryBorder: "#B2CCFF",
+  onPrimaryContainer: "#101828",
 
-  canvas: "#F8FAFC",
+  navy: "#0B162C",
+  navyMid: "#132A56",
+  canvas: "#EEF2F7",
   surface: "#FFFFFF",
-  surfaceSubtle: "#F1F5F9",
+  surfaceSubtle: "#F4F6FA",
 
   text: "#0F172A",
+  textSecondary: "#334155",
   muted: "#64748B",
 
-  border: "#E2E8F0",
+  border: "#DCE3EC",
   borderStrong: "#CBD5E1",
 
-  success: "#16A34A",
-  successContainer: "#ECFDF5",
-  onSuccessContainer: "#003914",
+  success: "#079455",
+  successSoft: "#ECFDF3",
+  successContainer: "#ECFDF3",
+  onSuccessContainer: "#054F31",
 
-  warning: "#D97706",
-  warningContainer: "#FFFBEB",
-  onWarningContainer: "#4D2600",
+  warning: "#DC6803",
+  warningSoft: "#FFFAEB",
+  warningContainer: "#FFFAEB",
+  onWarningContainer: "#93370D",
 
-  error: "#DC2626",
-  errorContainer: "#FEF2F2",
-  onErrorContainer: "#690005",
+  error: "#D92D20",
+  errorSoft: "#FEF3F2",
+  errorContainer: "#FEF3F2",
+  onErrorContainer: "#912018",
 } as const;
 
 export const radius = {
+  xs: 6,
   sm: 8,
   base: 10,
   md: 12,
   lg: 16,
+  xl: 20,
+  xxl: 24,
   full: 9999,
 } as const;
 
@@ -50,7 +63,15 @@ export const spacing = {
 } as const;
 
 export const motion = {
-  stateChange: 150,
-  surfaceEnter: 220,
+  stateChange: 160,
+  surfaceEnter: 240,
   surfaceExit: 150,
+} as const;
+
+export const cardShadow = {
+  shadowColor: "#0F172A",
+  shadowOpacity: 0.06,
+  shadowRadius: 12,
+  shadowOffset: { width: 0, height: 4 },
+  elevation: 3,
 } as const;

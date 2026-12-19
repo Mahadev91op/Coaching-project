@@ -13,22 +13,35 @@ import { colors, motion, radius } from "../theme/tokens";
 
 /**
  * Spring-scale pressable for crisp 60fps tactile micro-interactions.
+ * IMPORTANT: passes `containerStyle` (e.g. `{ flex: 1 }`) to the outer Pressable
+ * so flex children fill their full row width cleanly on both mobile and web.
  */
 interface AnimatedPressableProps extends PressableProps {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
+  containerStyle?: StyleProp<ViewStyle>;
   scaleTo?: number;
 }
 
 export function AnimatedPressable({
   children,
   style,
+  containerStyle,
   scaleTo = 0.97,
   onPressIn,
   onPressOut,
   ...rest
 }: AnimatedPressableProps) {
   const scale = useRef(new Animated.Value(1)).current;
+
+  const flat = StyleSheet.flatten(style) ?? {};
+  const outerLayout: ViewStyle = {
+    ...(flat.flex !== undefined ? { flex: flat.flex } : {}),
+    ...(flat.flexGrow !== undefined ? { flexGrow: flat.flexGrow } : {}),
+    ...(flat.flexBasis !== undefined ? { flexBasis: flat.flexBasis } : {}),
+    ...(flat.width !== undefined ? { width: flat.width } : {}),
+    ...(flat.alignSelf !== undefined ? { alignSelf: flat.alignSelf } : {}),
+  };
 
   const handleIn = (e: Parameters<NonNullable<PressableProps["onPressIn"]>>[0]) => {
     Animated.spring(scale, {
@@ -51,8 +64,15 @@ export function AnimatedPressable({
   };
 
   return (
-    <Pressable onPressIn={handleIn} onPressOut={handleOut} {...rest}>
-      <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>
+    <Pressable
+      onPressIn={handleIn}
+      onPressOut={handleOut}
+      style={[outerLayout, containerStyle]}
+      {...rest}
+    >
+      <Animated.View style={[style, styles.innerFill, { transform: [{ scale }] }]}>
+        {children}
+      </Animated.View>
     </Pressable>
   );
 }
@@ -192,6 +212,9 @@ export function SkeletonCard({ height = 96 }: { height?: number }) {
 }
 
 const styles = StyleSheet.create({
+  innerFill: {
+    width: "100%",
+  },
   track: {
     width: "100%",
     backgroundColor: colors.border,
