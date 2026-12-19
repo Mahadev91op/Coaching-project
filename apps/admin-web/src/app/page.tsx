@@ -6,10 +6,10 @@ export default function HomePage() {
       <Image
         src="/brand/logo-horizontal.png"
         alt="DevSamp"
-        width={180}
-        height={44}
+        width={220}
+        height={50}
         priority
-        className="mb-6 h-11 w-auto"
+        className="mb-6 h-12 w-auto transition-transform duration-200 hover:scale-[1.02]"
       />
       <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
         Admin Web Console

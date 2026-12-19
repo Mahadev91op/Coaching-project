@@ -59,7 +59,12 @@ export default function SplashScreen() {
   return (
     <SafeAreaView style={styles.root}>
       <Animated.View style={[styles.center, { opacity: fade, transform: [{ scale }] }]}>
-        <Image source={LOGO_STACKED} style={styles.logo} resizeMode="contain" accessibilityLabel="DevSamp" />
+        <Image
+          source={LOGO_STACKED}
+          style={styles.logo}
+          resizeMode="contain"
+          accessibilityLabel="DevSamp"
+        />
         <Text style={styles.subtitle}>Connected learning for modern institutes</Text>
         <View style={styles.track}>
           <Animated.View style={[styles.bar, { transform: [{ translateX }] }]} />
@@ -89,8 +94,8 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   logo: {
-    width: 210,
-    height: 150,
+    width: 228,
+    height: 144,
   },
   subtitle: {
     fontSize: 15,

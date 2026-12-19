@@ -104,8 +104,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   logo: {
-    width: 132,
-    height: 32,
+    width: 156,
+    height: 35,
   },
   skipBtn: {
     paddingHorizontal: spacing.md,

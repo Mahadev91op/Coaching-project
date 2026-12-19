@@ -81,7 +81,7 @@ export default function JoinInstituteScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: spacing.xxl, gap: spacing.lg },
-  logo: { width: 152, height: 38, marginBottom: spacing.xs },
+  logo: { width: 178, height: 40, marginBottom: spacing.xs },
   heading: { fontSize: 22, fontWeight: "700", color: colors.text },
   body: { fontSize: 14, color: colors.muted, lineHeight: 21 },
   codeHighlight: { color: colors.primary, fontWeight: "700" },
