@@ -1,0 +1,15 @@
+{
+  "name": "@devsamp/eslint-config",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared ESLint flat configurations for DevSamp Coaching Platform.",
+  "exports": {
+    "./base": "./base.js",
+    "./node": "./node.js"
+  },
+  "dependencies": {
+    "@eslint/js": "^9.25.0",
+    "typescript-eslint": "^8.31.0"
+  }
+}

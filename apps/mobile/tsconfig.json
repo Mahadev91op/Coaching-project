@@ -1,0 +1,11 @@
+{
+  "extends": "@devsamp/typescript-config/base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "paths": {
+      "@/*": ["./*"]
+    }
+  },
+  "include": ["app/**/*.ts", "app/**/*.tsx", "features/**/*.ts", "features/**/*.tsx"]
+}

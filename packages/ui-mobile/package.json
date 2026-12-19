@@ -1,0 +1,36 @@
+{
+  "name": "@devsamp/ui-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Reusable mobile UI component library foundation (React Native + React Native Paper).",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint src",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
+  },
+  "dependencies": {
+    "@devsamp/shared": "workspace:*",
+    "@devsamp/types": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@devsamp/eslint-config": "workspace:*",
+    "@devsamp/typescript-config": "workspace:*",
+    "@types/react": "^19.1.0",
+    "eslint": "^9.25.0",
+    "react": "^19.1.0",
+    "typescript": "^5.8.3"
+  }
+}

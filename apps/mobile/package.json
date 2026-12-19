@@ -1,0 +1,43 @@
+{
+  "name": "@devsamp/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "description": "Student Mobile App (Expo + React Native + Expo Router + React Native Paper).",
+  "scripts": {
+    "dev": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint app",
+    "clean": "node -e \"require('fs').rmSync('.expo',{recursive:true,force:true})\""
+  },
+  "dependencies": {
+    "@devsamp/api-client": "workspace:*",
+    "@devsamp/config": "workspace:*",
+    "@devsamp/shared": "workspace:*",
+    "@devsamp/types": "workspace:*",
+    "@devsamp/ui-mobile": "workspace:*",
+    "@devsamp/validation": "workspace:*",
+    "@tanstack/react-query": "^5.74.4",
+    "expo": "~58.1.4",
+    "expo-constants": "~58.0.16",
+    "expo-linking": "~58.0.0",
+    "expo-router": "~58.1.1",
+    "expo-status-bar": "~58.0.0",
+    "react": "^19.3.1",
+    "react-native": "0.89.1",
+    "react-native-paper": "^5.13.5",
+    "react-native-safe-area-context": "^5.4.0",
+    "react-native-screens": "^4.10.0",
+    "zod": "^3.24.4"
+  },
+  "devDependencies": {
+    "@devsamp/eslint-config": "workspace:*",
+    "@devsamp/typescript-config": "workspace:*",
+    "@types/react": "^19.1.0",
+    "eslint": "^9.25.0",
+    "typescript": "^5.8.3"
+  }
+}
