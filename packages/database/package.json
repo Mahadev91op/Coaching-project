@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Drizzle ORM database configuration and schema foundation (PostgreSQL / Neon-compatible).",
+  "description": "Drizzle ORM database configuration and Neon PostgreSQL client foundation.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -16,16 +16,22 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint src",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:push": "drizzle-kit push",
+    "db:studio": "drizzle-kit studio",
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
   },
   "dependencies": {
     "@devsamp/config": "workspace:*",
     "@devsamp/types": "workspace:*",
+    "@neondatabase/serverless": "^0.10.4",
     "drizzle-orm": "^0.43.1"
   },
   "devDependencies": {
     "@devsamp/eslint-config": "workspace:*",
     "@devsamp/typescript-config": "workspace:*",
+    "drizzle-kit": "^0.30.6",
     "eslint": "^9.25.0",
     "typescript": "^5.8.3"
   }

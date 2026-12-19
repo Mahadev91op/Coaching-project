@@ -1,10 +1,11 @@
 /**
  * Database package foundation (PostgreSQL + Drizzle ORM, Neon-compatible).
  *
- * STATUS: PLANNED — Production schema tables and DB client connection
- * will be added in the database implementation phase.
- * See docs/database/DATABASE_ARCHITECTURE.md and docs/database/DATABASE_CONVENTIONS.md.
+ * Server-only package: only apps/api may import this package.
  */
+
+export { createDbClient, type DatabaseClient } from "./client.js";
+export * as schema from "./schema/index.js";
 
 export const DATABASE_DIALECT = "postgresql" as const;
 
