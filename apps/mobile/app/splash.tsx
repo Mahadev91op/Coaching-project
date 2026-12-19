@@ -1,23 +1,35 @@
 import React, { useEffect, useRef } from "react";
-import { Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Image, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "../theme/tokens";
 
+import LOGO_STACKED from "../assets/brand/logo-stacked.png";
+
 /**
- * 1. Splash Screen — exact Stitch design & sweep progress animation.
+ * 1. Splash Screen — official DevSamp Strata Stack logo & smooth sweep progress bar.
  */
 export default function SplashScreen() {
   const router = useRouter();
   const sweep = useRef(new Animated.Value(-1)).current;
   const fade = useRef(new Animated.Value(0)).current;
+  const scale = useRef(new Animated.Value(0.94)).current;
 
   useEffect(() => {
-    Animated.timing(fade, {
-      toValue: 1,
-      duration: 380,
-      useNativeDriver: true,
-    }).start();
+    Animated.parallel([
+      Animated.timing(fade, {
+        toValue: 1,
+        duration: 420,
+        easing: Easing.bezier(0.2, 0, 0, 1),
+        useNativeDriver: true,
+      }),
+      Animated.spring(scale, {
+        toValue: 1,
+        speed: 18,
+        bounciness: 5,
+        useNativeDriver: true,
+      }),
+    ]).start();
 
     const loop = Animated.loop(
       Animated.timing(sweep, {
@@ -37,7 +49,7 @@ export default function SplashScreen() {
       loop.stop();
       clearTimeout(timer);
     };
-  }, [fade, router, sweep]);
+  }, [fade, router, scale, sweep]);
 
   const translateX = sweep.interpolate({
     inputRange: [-1, 1.5],
@@ -46,11 +58,8 @@ export default function SplashScreen() {
 
   return (
     <SafeAreaView style={styles.root}>
-      <Animated.View style={[styles.center, { opacity: fade }]}>
-        <View style={styles.brandMark}>
-          <Text style={styles.brandIcon}>🎓</Text>
-        </View>
-        <Text style={styles.title}>DevSamp</Text>
+      <Animated.View style={[styles.center, { opacity: fade, transform: [{ scale }] }]}>
+        <Image source={LOGO_STACKED} style={styles.logo} resizeMode="contain" accessibilityLabel="DevSamp" />
         <Text style={styles.subtitle}>Connected learning for modern institutes</Text>
         <View style={styles.track}>
           <Animated.View style={[styles.bar, { transform: [{ translateX }] }]} />
@@ -67,7 +76,7 @@ export default function SplashScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.canvas,
+    backgroundColor: "#FFFFFF",
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: spacing.xxl,
@@ -77,48 +86,29 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    gap: spacing.md,
+    gap: spacing.lg,
   },
-  brandMark: {
-    width: 80,
-    height: 80,
-    borderRadius: radius.lg,
-    backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: colors.primary,
-    shadowOpacity: 0.22,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
-    marginBottom: spacing.sm,
-  },
-  brandIcon: {
-    fontSize: 38,
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: "700",
-    color: colors.text,
-    letterSpacing: -0.5,
+  logo: {
+    width: 210,
+    height: 150,
   },
   subtitle: {
-    fontSize: 16,
+    fontSize: 15,
     color: colors.muted,
     textAlign: "center",
   },
   track: {
     width: 160,
-    height: 6,
+    height: 5,
     backgroundColor: colors.border,
     borderRadius: radius.full,
     overflow: "hidden",
-    marginTop: spacing.md,
+    marginTop: spacing.xs,
   },
   bar: {
     width: 80,
     height: "100%",
-    backgroundColor: colors.primary,
+    backgroundColor: "#155EEF",
     borderRadius: radius.full,
   },
   footer: {

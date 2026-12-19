@@ -4,13 +4,23 @@ import "@/styles/globals.css";
 
 export const metadata: Metadata = {
   title: "DevSamp Coaching — Student Portal",
-  description: "Student-facing learning portal foundation for DevSamp Coaching Platform.",
+  description: "Student-facing learning portal for DevSamp Coaching Platform.",
+  manifest: "/site.webmanifest",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/favicon-16.png", sizes: "16x16", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-white text-slate-900 antialiased">{children}</body>
+      <body className="min-h-screen bg-[#F8FAFC] text-[#0F172A] antialiased">{children}</body>
     </html>
   );
 }

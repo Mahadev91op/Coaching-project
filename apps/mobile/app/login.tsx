@@ -1,10 +1,12 @@
 import React, { useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AnimatedPressable, FadeSlideIn } from "../components/Motion";
 import { ScreenHeader } from "../components/UI";
 import { colors, radius, spacing } from "../theme/tokens";
+
+import LOGO_HORIZONTAL from "../assets/brand/logo-horizontal.png";
 
 /**
  * 7–9. Login Screen (demo entry directly into live Neon-backed student workspace).
@@ -18,6 +20,12 @@ export default function LoginScreen() {
     <SafeAreaView style={styles.root}>
       <ScreenHeader title="Sign in" subtitle="Northbridge Institute" />
       <FadeSlideIn style={styles.content}>
+        <Image
+          source={LOGO_HORIZONTAL}
+          style={styles.logo}
+          resizeMode="contain"
+          accessibilityLabel="DevSamp"
+        />
         <Text style={styles.heading}>Welcome back</Text>
         <Text style={styles.body}>
           Sign in to access your classes, notes, assignments, tests, and live progress.
@@ -60,6 +68,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: spacing.xxl, gap: spacing.lg },
+  logo: { width: 152, height: 38, marginBottom: spacing.xs },
   heading: { fontSize: 22, fontWeight: "700", color: colors.text },
   body: { fontSize: 14, color: colors.muted, lineHeight: 21 },
   field: { gap: spacing.xs },

@@ -1,11 +1,13 @@
 import React, { useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AnimatedPressable, FadeSlideIn } from "../components/Motion";
 import { ScreenHeader } from "../components/UI";
 import { apiRequest, setActiveTenantCode } from "../lib/api";
 import { colors, radius, spacing } from "../theme/tokens";
+
+import LOGO_HORIZONTAL from "../assets/brand/logo-horizontal.png";
 
 /**
  * 5–6. Join Institute — verifies institute code directly against live Neon DB.
@@ -40,6 +42,12 @@ export default function JoinInstituteScreen() {
     <SafeAreaView style={styles.root}>
       <ScreenHeader title="Join Institute" subtitle="Enter workspace code" />
       <FadeSlideIn style={styles.content}>
+        <Image
+          source={LOGO_HORIZONTAL}
+          style={styles.logo}
+          resizeMode="contain"
+          accessibilityLabel="DevSamp"
+        />
         <Text style={styles.heading}>Find your coaching institute</Text>
         <Text style={styles.body}>
           Enter the unique code shared by your institute admin. For the live database demo, use{" "}
@@ -73,6 +81,7 @@ export default function JoinInstituteScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: spacing.xxl, gap: spacing.lg },
+  logo: { width: 152, height: 38, marginBottom: spacing.xs },
   heading: { fontSize: 22, fontWeight: "700", color: colors.text },
   body: { fontSize: 14, color: colors.muted, lineHeight: 21 },
   codeHighlight: { color: colors.primary, fontWeight: "700" },

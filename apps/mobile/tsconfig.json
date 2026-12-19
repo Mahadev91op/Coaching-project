@@ -13,6 +13,7 @@
     "components/**/*.ts",
     "components/**/*.tsx",
     "lib/**/*.ts",
-    "theme/**/*.ts"
+    "theme/**/*.ts",
+    "types/**/*.d.ts"
   ]
 }

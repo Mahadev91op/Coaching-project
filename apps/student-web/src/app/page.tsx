@@ -1,15 +1,21 @@
-import { PLATFORM_NAME } from "@devsamp/config";
+import Image from "next/image";
 
 export default function HomePage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col items-start justify-center px-6 py-16">
-      <p className="text-sm font-medium text-blue-600">{PLATFORM_NAME}</p>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
-        Student Web Foundation
+      <Image
+        src="/brand/logo-horizontal.png"
+        alt="DevSamp"
+        width={180}
+        height={44}
+        priority
+        className="mb-6 h-11 w-auto"
+      />
+      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+        Student Web Portal
       </h1>
       <p className="mt-3 text-sm text-slate-600">
-        Project scaffold is initialized. Product features and student learning screens are not
-        implemented yet.
+        Project scaffold is initialized with the official DevSamp brand identity and favicons.
       </p>
     </main>
   );

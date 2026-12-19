@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AnimatedPressable, FadeSlideIn } from "../components/Motion";
@@ -26,6 +26,8 @@ const SLIDES = [
   },
 ];
 
+import LOGO_HORIZONTAL from "../assets/brand/logo-horizontal.png";
+
 /**
  * 2–4. Onboarding Flow (Welcome, Learn Anywhere, Track Progress).
  */
@@ -45,7 +47,12 @@ export default function OnboardingScreen() {
   return (
     <SafeAreaView style={styles.root}>
       <View style={styles.topRow}>
-        <Text style={styles.brand}>DevSamp</Text>
+        <Image
+          source={LOGO_HORIZONTAL}
+          style={styles.logo}
+          resizeMode="contain"
+          accessibilityLabel="DevSamp"
+        />
         <AnimatedPressable onPress={() => router.replace("/(tabs)")} style={styles.skipBtn}>
           <Text style={styles.skipText}>Skip</Text>
         </AnimatedPressable>
@@ -96,10 +103,9 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
-  brand: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: colors.primary,
+  logo: {
+    width: 132,
+    height: 32,
   },
   skipBtn: {
     paddingHorizontal: spacing.md,
