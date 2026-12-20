@@ -121,6 +121,7 @@ export default function AdminStudentsPage() {
   } | null>(null);
   const [mailSubject, setMailSubject] = useState("");
   const [mailBody, setMailBody] = useState("");
+  const [statusMenuId, setStatusMenuId] = useState<string | null>(null);
 
   const { data: pagedStudents, isFetching: listFetching } = useQuery({
     queryKey: ["admin-students-list", page, search, statusFilter, courseFilter],
@@ -772,27 +773,41 @@ export default function AdminStudentsPage() {
                       </p>
                     </td>
                     <td className="px-4 py-3.5">
-                      <div className="flex flex-col items-start gap-1.5">
-                        <span
-                          className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase ${
+                      <div className="relative inline-block">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setStatusMenuId((cur) => (cur === s.id ? null : s.id))
+                          }
+                          title="Click to change status"
+                          className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase transition-all hover:opacity-85 active:scale-95 ${
                             STATUS_BADGE[s.status] ?? STATUS_BADGE.inactive
                           }`}
                         >
                           {s.status}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={quickStatusMut.isPending}
-                          onClick={() =>
-                            quickStatusMut.mutate({
-                              id: s.id,
-                              status: s.status === "active" ? "inactive" : "active",
-                            })
-                          }
-                          className="cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-600 transition-all hover:border-[#2563EB] hover:text-[#2563EB] active:scale-95 disabled:opacity-50"
-                        >
-                          {s.status === "active" ? "Deactivate" : "Activate"}
                         </button>
+                        {statusMenuId === s.id ? (
+                          <div className="absolute left-0 top-7 z-30 w-40 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                            <button
+                              type="button"
+                              disabled={quickStatusMut.isPending}
+                              onClick={() => {
+                                setStatusMenuId(null);
+                                quickStatusMut.mutate({
+                                  id: s.id,
+                                  status: s.status === "active" ? "inactive" : "active",
+                                });
+                              }}
+                              className={`w-full cursor-pointer rounded-lg px-2.5 py-1.5 text-left text-xs font-bold transition-colors active:scale-95 ${
+                                s.status === "active"
+                                  ? "text-rose-600 hover:bg-rose-50"
+                                  : "text-emerald-600 hover:bg-emerald-50"
+                              }`}
+                            >
+                              {s.status === "active" ? "Click to Deactivate" : "Click to Activate"}
+                            </button>
+                          </div>
+                        ) : null}
                       </div>
                     </td>
                     <td className="px-4 py-3.5 text-xs text-slate-500">

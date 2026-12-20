@@ -1,27 +1,26 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Globe,
+  IndianRupee,
   Plus,
   Printer,
   Receipt,
   Search,
   ShieldAlert,
-  UserCheck,
   UserPlus,
   Users,
   X,
-  XCircle,
-  Zap,
 } from "lucide-react";
 import { AdminShell } from "@/components/AdminShell";
-import { adminApi, type AdminOverviewPayload } from "@/lib/api";
+import { adminApi } from "@/lib/api";
 
 interface AdmissionRow {
   id: string;
@@ -31,16 +30,13 @@ interface AdmissionRow {
   admissionMode: "online" | "offline";
   admissionSource: string;
   admissionDate: string;
-  admissionStatus: "pending" | "approved" | "rejected";
-  rejectionReason: string | null;
   fullName: string;
-  fatherName: string | null;
-  dateOfBirth: string | null;
-  gender: string;
   mobileNumber: string;
   email: string | null;
-  fullAddress: string | null;
   courseId: string | null;
+  registrationFeeInr: number;
+  feePaymentStatus: string;
+  paymentMethod: string;
   receiptNumber: string | null;
   createdAt: string;
 }
@@ -48,150 +44,96 @@ interface AdmissionRow {
 interface AdmissionsPayload {
   summary: {
     total: number;
-    pending: number;
-    approved: number;
-    rejected: number;
     onlineCount: number;
     offlineCount: number;
+    totalFeeCollectedInr: number;
   };
+  courses: Array<{ id: string; title: string; priceInr: number }>;
   admissions: AdmissionRow[];
-  pagination?: { page: number; limit: number; total: number; totalPages: number };
+  pagination: { page: number; limit: number; total: number; totalPages: number };
 }
 
-const STATUS_STYLES: Record<string, string> = {
-  approved: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  pending: "bg-amber-50 text-amber-700 border-amber-200",
-  rejected: "bg-rose-50 text-rose-700 border-rose-200",
-};
+interface StudentSearchHit {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  rollNumber: string | null;
+}
 
 export default function AdminAdmissionsPage() {
   const qc = useQueryClient();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
   const [modeFilter, setModeFilter] = useState<string>("all");
   const [notice, setNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Modals
-  const [quickOpen, setQuickOpen] = useState(false);
-  const [fullOpen, setFullOpen] = useState(false);
-  const [rejectTarget, setRejectTarget] = useState<AdmissionRow | null>(null);
-  const [rejectReason, setRejectReason] = useState("");
+  // New Admission Form Modal (Registered Student + Course + Payment Type)
+  const [formOpen, setFormOpen] = useState(false);
+  const [studentQuery, setStudentQuery] = useState("");
+  const [selectedStudent, setSelectedStudent] = useState<StudentSearchHit | null>(null);
+  const [courseId, setCourseId] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("Online (Auto-Enroll)");
   const [receiptTarget, setReceiptTarget] = useState<AdmissionRow | null>(null);
 
-  // Quick registration fields
-  const [qName, setQName] = useState("");
-  const [qMobile, setQMobile] = useState("");
-  const [qEmail, setQEmail] = useState("");
-  const [qGender, setQGender] = useState<"male" | "female" | "other" | "unspecified">("male");
-  const [qCourseId, setQCourseId] = useState("");
-
-  // Clean, simple New Admission Form fields
-  const [admissionMode, setAdmissionMode] = useState<"online" | "offline">("online");
-  const [fullName, setFullName] = useState("");
-  const [guardianName, setGuardianName] = useState("");
-  const [dateOfBirth, setDateOfBirth] = useState("");
-  const [gender, setGender] = useState<"male" | "female" | "other" | "unspecified">("male");
-  const [mobileNumber, setMobileNumber] = useState("");
-  const [email, setEmail] = useState("");
-  const [fullAddress, setFullAddress] = useState("");
-  const [courseId, setCourseId] = useState("");
-  const [autoApprove, setAutoApprove] = useState(false);
-
-  const { data: overview } = useQuery({
-    queryKey: ["admin-overview"],
-    queryFn: () => adminApi<AdminOverviewPayload>("/api/v1/admin/overview"),
-  });
-
   const { data, isFetching } = useQuery({
-    queryKey: ["admin-admissions", page, search, statusFilter, modeFilter],
+    queryKey: ["admin-admissions", page, search, modeFilter],
     queryFn: () => {
       const params = new URLSearchParams({
         page: String(page),
         limit: "25",
         search: search.trim(),
-        status: statusFilter,
         mode: modeFilter,
       });
       return adminApi<AdmissionsPayload>(`/api/v1/admin/admissions?${params.toString()}`);
     },
   });
 
+  // Live searchable student list for the New Admission Form
+  const { data: studentSearchRes, isFetching: searchingStudents } = useQuery({
+    queryKey: ["admin-admission-student-search", studentQuery],
+    queryFn: () =>
+      adminApi<{ students: StudentSearchHit[] }>(
+        `/api/v1/admin/students?page=1&limit=15&search=${encodeURIComponent(studentQuery.trim())}`,
+      ),
+    enabled: formOpen,
+  });
+
+  const coursesList = useMemo(() => data?.courses ?? [], [data?.courses]);
   const courseTitleMap = useMemo(
-    () => new Map((overview?.courses ?? []).map((c) => [c.id, c.title])),
-    [overview?.courses],
+    () => new Map(coursesList.map((c) => [c.id, c.title])),
+    [coursesList],
   );
 
   const refreshAll = async () => {
     await Promise.all([
       qc.invalidateQueries({ queryKey: ["admin-admissions"] }),
-      qc.invalidateQueries({ queryKey: ["admin-overview"] }),
+      qc.invalidateQueries({ queryKey: ["admin-students-list"] }),
       qc.invalidateQueries({ queryKey: ["admin-students-dashboard"] }),
     ]);
   };
 
-  const quickRegisterMut = useMutation({
+  const createAdmissionMut = useMutation({
     mutationFn: () =>
       adminApi<AdmissionRow & { emailSent?: boolean }>("/api/v1/admin/admissions", {
         method: "POST",
         body: JSON.stringify({
-          fullName: qName.trim(),
-          mobileNumber: qMobile.trim(),
-          email: qEmail.trim(),
-          gender: qGender,
-          courseId: qCourseId || undefined,
-          admissionMode: "offline",
-          admissionSource: "Quick Registration",
-          admissionStatus: "approved",
-        }),
-      }),
-    onSuccess: async (res) => {
-      setErrorMsg(null);
-      setQuickOpen(false);
-      setQName("");
-      setQMobile("");
-      setQEmail("");
-      setNotice(
-        `Quick Registration done! Admission No: ${res.admissionNumber} · Student ID: ${res.uniqueStudentId}`,
-      );
-      setReceiptTarget(res);
-      await refreshAll();
-    },
-    onError: (err) => setErrorMsg(err instanceof Error ? err.message : "Quick registration failed."),
-  });
-
-  const fullAdmissionMut = useMutation({
-    mutationFn: () =>
-      adminApi<AdmissionRow & { emailSent?: boolean }>("/api/v1/admin/admissions", {
-        method: "POST",
-        body: JSON.stringify({
-          admissionMode,
-          admissionSource:
-            admissionMode === "online" ? "Online Admission Form" : "Offline Admission Entry",
+          studentId: selectedStudent!.id,
+          courseId,
+          paymentMethod,
+          admissionMode: paymentMethod.toLowerCase().includes("online") ? "online" : "offline",
           admissionDate: new Date().toISOString().slice(0, 10),
-          admissionStatus: autoApprove ? "approved" : "pending",
-          fullName: fullName.trim(),
-          fatherName: guardianName.trim() || undefined,
-          dateOfBirth: dateOfBirth || undefined,
-          gender,
-          mobileNumber: mobileNumber.trim(),
-          email: email.trim(),
-          fullAddress: fullAddress.trim() || undefined,
-          courseId: courseId || undefined,
         }),
       }),
     onSuccess: async (res) => {
       setErrorMsg(null);
-      setFullOpen(false);
-      setFullName("");
-      setGuardianName("");
-      setDateOfBirth("");
-      setMobileNumber("");
-      setEmail("");
-      setFullAddress("");
+      setFormOpen(false);
+      setSelectedStudent(null);
+      setStudentQuery("");
+      setCourseId("");
       setNotice(
-        `Admission ${res.admissionNumber} saved (${res.uniqueStudentId})${res.emailSent ? " & confirmation email sent!" : "!"}`,
+        `Admission ${res.admissionNumber} & Course Enrollment complete!${res.emailSent ? " Confirmation email sent." : ""}`,
       );
       setReceiptTarget(res);
       await refreshAll();
@@ -199,63 +141,24 @@ export default function AdminAdmissionsPage() {
     onError: (err) => setErrorMsg(err instanceof Error ? err.message : "Admission failed."),
   });
 
-  const approveMut = useMutation({
-    mutationFn: (id: string) =>
-      adminApi<AdmissionRow & { emailSent?: boolean }>(`/api/v1/admin/admissions/${id}/approve`, {
-        method: "POST",
-      }),
-    onSuccess: async (res) => {
-      setErrorMsg(null);
-      setNotice(
-        `Admission ${res.admissionNumber} APPROVED!${res.emailSent ? " Approval email sent." : ""}`,
-      );
-      await refreshAll();
-    },
-    onError: (err) => setErrorMsg(err instanceof Error ? err.message : "Approval failed."),
-  });
-
-  const rejectMut = useMutation({
-    mutationFn: () =>
-      adminApi<AdmissionRow & { emailSent?: boolean }>(
-        `/api/v1/admin/admissions/${rejectTarget!.id}/reject`,
-        {
-          method: "POST",
-          body: JSON.stringify({ reason: rejectReason.trim() || undefined }),
-        },
-      ),
-    onSuccess: async (res) => {
-      setErrorMsg(null);
-      setRejectTarget(null);
-      setRejectReason("");
-      setNotice(
-        `Admission ${res.admissionNumber} rejected.${res.emailSent ? " Notification email sent." : ""}`,
-      );
-      await refreshAll();
-    },
-    onError: (err) => setErrorMsg(err instanceof Error ? err.message : "Rejection failed."),
-  });
-
-  const filtered = data?.admissions ?? [];
+  const admissions = data?.admissions ?? [];
   const pagination = data?.pagination ?? {
     page: 1,
     limit: 25,
-    total: filtered.length,
+    total: admissions.length,
     totalPages: 1,
   };
-
   const summary = data?.summary ?? {
     total: 0,
-    pending: 0,
-    approved: 0,
-    rejected: 0,
     onlineCount: 0,
     offlineCount: 0,
+    totalFeeCollectedInr: 0,
   };
 
   return (
     <AdminShell
-      title="Student Registration & Admission"
-      subtitle="Simple Online/Offline admission forms, auto ID/Admission No, Approval & Printable Receipt"
+      title="Registration & Admission"
+      subtitle="Enroll registered students into courses, track payment modes & view printable receipts"
     >
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -274,41 +177,32 @@ export default function AdminAdmissionsPage() {
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setQuickOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
-            >
-              <Zap className="h-4 w-4 text-amber-500" />
-              Quick Student Registration
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAdmissionMode("online");
-                setFullOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#1D4ED8]"
-            >
-              <UserPlus className="h-4 w-4" />
-              New Admission Form
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedStudent(null);
+              setStudentQuery("");
+              setCourseId("");
+              setFormOpen(true);
+            }}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-bold text-white transition-all hover:bg-[#1D4ED8] active:scale-95"
+          >
+            <UserPlus className="h-4 w-4" />
+            New Admission Form
+          </button>
         </div>
 
         {/* Summary KPI Cards */}
-        <section className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
+        <section className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
           {[
-            { label: "Total Admissions", value: summary.total, icon: Users, filter: "all" },
-            { label: "Pending Approval", value: summary.pending, icon: Clock, filter: "pending" },
-            { label: "Approved", value: summary.approved, icon: UserCheck, filter: "approved" },
-            { label: "Rejected", value: summary.rejected, icon: XCircle, filter: "rejected" },
+            { label: "Total Admissions", value: summary.total, icon: Users, mode: "all" },
+            { label: "Online Auto-Enrolled", value: summary.onlineCount, icon: Globe, mode: "online" },
+            { label: "Offline Desk Entries", value: summary.offlineCount, icon: BookOpen, mode: "offline" },
             {
-              label: "Online / Offline",
-              value: `${summary.onlineCount} / ${summary.offlineCount}`,
-              icon: Globe,
-              filter: "all",
+              label: "Total Fee Collected",
+              value: `₹${summary.totalFeeCollectedInr.toLocaleString("en-IN")}`,
+              icon: IndianRupee,
+              mode: "all",
             },
           ].map((k) => {
             const Icon = k.icon;
@@ -316,8 +210,11 @@ export default function AdminAdmissionsPage() {
               <button
                 key={k.label}
                 type="button"
-                onClick={() => setStatusFilter(k.filter)}
-                className="rounded-2xl border border-slate-200 bg-white p-4 text-left transition-all hover:border-[#2563EB]"
+                onClick={() => {
+                  setModeFilter(k.mode);
+                  setPage(1);
+                }}
+                className="cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 text-left transition-all hover:border-[#2563EB] active:scale-[0.97]"
               >
                 <div className="flex items-center justify-between">
                   <Icon className="h-4.5 w-4.5 text-[#2563EB]" />
@@ -329,7 +226,7 @@ export default function AdminAdmissionsPage() {
           })}
         </section>
 
-        {/* Search & Filters + Admissions Table */}
+        {/* Search & Admissions Table */}
         <section className="rounded-2xl border border-slate-200 bg-white">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
             <div className="relative min-w-[230px] flex-1">
@@ -344,33 +241,18 @@ export default function AdminAdmissionsPage() {
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none"
               />
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
-                  setPage(1);
-                }}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold"
-              >
-                <option value="all">All Statuses</option>
-                <option value="pending">Pending</option>
-                <option value="approved">Approved</option>
-                <option value="rejected">Rejected</option>
-              </select>
-              <select
-                value={modeFilter}
-                onChange={(e) => {
-                  setModeFilter(e.target.value);
-                  setPage(1);
-                }}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold"
-              >
-                <option value="all">Online + Offline</option>
-                <option value="online">Online Form</option>
-                <option value="offline">Offline Entry</option>
-              </select>
-            </div>
+            <select
+              value={modeFilter}
+              onChange={(e) => {
+                setModeFilter(e.target.value);
+                setPage(1);
+              }}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold"
+            >
+              <option value="all">Online + Offline</option>
+              <option value="online">Online Form</option>
+              <option value="offline">Offline Entry</option>
+            </select>
           </div>
 
           <div className="overflow-x-auto">
@@ -378,93 +260,66 @@ export default function AdminAdmissionsPage() {
               <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Student & IDs</th>
-                  <th className="px-4 py-3">Guardian & Contact</th>
-                  <th className="px-4 py-3">Course & Date</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-4 py-3">Contact</th>
+                  <th className="px-4 py-3">Enrolled Course</th>
+                  <th className="px-4 py-3">Payment & Date</th>
+                  <th className="px-4 py-3 text-right">Receipt</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filtered.length === 0 ? (
+                {admissions.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-4 py-10 text-center text-xs text-slate-500">
                       {isFetching
                         ? "Loading admissions from Neon PostgreSQL..."
-                        : "No admissions yet. Click 'New Admission Form' or 'Quick Student Registration' above."}
+                        : "No admissions found. Click 'New Admission Form' above."}
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((a) => (
+                  admissions.map((a) => (
                     <tr key={a.id} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3.5">
-                        <p className="font-bold text-slate-900">{a.fullName}</p>
+                        {a.studentId ? (
+                          <Link
+                            href={`/students/${a.studentId}`}
+                            className="font-bold text-slate-900 hover:text-[#2563EB] hover:underline"
+                          >
+                            {a.fullName}
+                          </Link>
+                        ) : (
+                          <p className="font-bold text-slate-900">{a.fullName}</p>
+                        )}
                         <p className="text-[11px] font-semibold text-[#2563EB]">
                           {a.admissionNumber} · {a.uniqueStudentId}
                         </p>
-                        <p className="text-[11px] text-slate-500">
-                          {a.admissionMode.toUpperCase()} · {a.gender}
-                        </p>
                       </td>
                       <td className="px-4 py-3.5 text-xs">
-                        <p className="font-semibold text-slate-700">
-                          Guardian: {a.fatherName || "—"}
-                        </p>
-                        <p className="mt-0.5 text-slate-500">{a.mobileNumber}</p>
+                        <p className="font-semibold text-slate-700">{a.mobileNumber}</p>
                         {a.email ? <p className="text-slate-400">{a.email}</p> : null}
                       </td>
                       <td className="px-4 py-3.5 text-xs">
-                        <p className="font-semibold text-slate-700">
-                          {(a.courseId ? courseTitleMap.get(a.courseId) : null) ?? "No Course Assigned"}
-                        </p>
-                        <p className="text-slate-500">{a.admissionDate}</p>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span
-                          className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase ${
-                            STATUS_STYLES[a.admissionStatus] ?? STATUS_STYLES.pending
-                          }`}
-                        >
-                          {a.admissionStatus}
+                        <span className="inline-block rounded-lg bg-blue-50 px-2.5 py-1 font-semibold text-[#2563EB]">
+                          {(a.courseId ? courseTitleMap.get(a.courseId) : null) ??
+                            "General Admission"}
                         </span>
-                        {a.rejectionReason ? (
-                          <p className="mt-1 max-w-[160px] truncate text-[11px] text-rose-600">
-                            {a.rejectionReason}
-                          </p>
-                        ) : null}
+                      </td>
+                      <td className="px-4 py-3.5 text-xs">
+                        <p className="font-bold text-slate-900">
+                          ₹{a.registrationFeeInr.toLocaleString("en-IN")} · {a.paymentMethod}
+                        </p>
+                        <p className="text-slate-500">
+                          {a.admissionDate} · {a.admissionMode.toUpperCase()}
+                        </p>
                       </td>
                       <td className="px-4 py-3.5 text-right">
-                        <div className="inline-flex flex-wrap justify-end gap-1.5">
-                          {a.admissionStatus !== "approved" ? (
-                            <button
-                              type="button"
-                              disabled={approveMut.isPending}
-                              onClick={() => approveMut.mutate(a.id)}
-                              className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
-                            >
-                              Approve
-                            </button>
-                          ) : null}
-                          {a.admissionStatus !== "rejected" ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setRejectTarget(a);
-                                setRejectReason("");
-                              }}
-                              className="rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-100"
-                            >
-                              Reject
-                            </button>
-                          ) : null}
-                          <button
-                            type="button"
-                            onClick={() => setReceiptTarget(a)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-bold text-[#2563EB]"
-                          >
-                            <Receipt className="h-3.5 w-3.5" />
-                            Receipt
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setReceiptTarget(a)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-bold text-[#2563EB] transition-all hover:bg-blue-100 active:scale-95"
+                        >
+                          <Receipt className="h-3.5 w-3.5" />
+                          View Receipt
+                        </button>
                       </td>
                     </tr>
                   ))
@@ -476,8 +331,8 @@ export default function AdminAdmissionsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-xs">
             <span className="text-slate-500">
               {isFetching
-                ? "Syncing page..."
-                : `Showing ${filtered.length} of ${pagination.total} admissions (Page ${pagination.page} of ${pagination.totalPages})`}
+                ? "Syncing..."
+                : `Showing ${admissions.length} of ${pagination.total} admissions (Page ${pagination.page} of ${pagination.totalPages})`}
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -501,322 +356,150 @@ export default function AdminAdmissionsPage() {
         </section>
       </div>
 
-      {/* Quick Student Registration Modal */}
-      {quickOpen ? (
+      {/* Simple New Admission Form: Registered Student + Course + Payment Type */}
+      {formOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                <Zap className="h-4.5 w-4.5 text-amber-500" />
-                Quick Student Registration
-              </h3>
-              <button type="button" onClick={() => setQuickOpen(false)} className="text-slate-400">
+          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">New Admission & Enrollment</h3>
+                <p className="text-xs text-slate-500">
+                  Select an existing registered student, course & payment method to auto-enroll.
+                </p>
+              </div>
+              <button type="button" onClick={() => setFormOpen(false)} className="text-slate-400">
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="mt-4 space-y-3">
+
+            <div className="mt-4 space-y-4">
+              {/* 1. Searchable Registered Student Picker */}
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">
-                  Full Name *
-                </label>
-                <input
-                  value={qName}
-                  onChange={(e) => setQName(e.target.value)}
-                  placeholder="Enter student full name"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">
-                  Phone Number *
-                </label>
-                <input
-                  value={qMobile}
-                  onChange={(e) => setQMobile(e.target.value)}
-                  placeholder="Enter 10-digit phone number"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">
-                  Email ID (Optional)
-                </label>
-                <input
-                  value={qEmail}
-                  onChange={(e) => setQEmail(e.target.value)}
-                  placeholder="student@email.com"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">Gender</label>
-                  <select
-                    value={qGender}
-                    onChange={(e) =>
-                      setQGender(e.target.value as "male" | "female" | "other" | "unspecified")
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
-                  >
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                    <option value="other">Other</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">
-                    Assign Course (Optional)
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-xs font-semibold text-slate-600">
+                    Select Registered Student *
                   </label>
-                  <select
-                    value={qCourseId}
-                    onChange={(e) => setQCourseId(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
-                  >
-                    <option value="">No Course Yet</option>
-                    {(overview?.courses ?? []).map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.title}
-                      </option>
-                    ))}
-                  </select>
+                  <Link href="/students" className="text-[11px] font-semibold text-[#2563EB]">
+                    + Create Student First
+                  </Link>
                 </div>
-              </div>
-            </div>
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setQuickOpen(false)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={!qName.trim() || qMobile.trim().length < 6 || quickRegisterMut.isPending}
-                onClick={() => quickRegisterMut.mutate()}
-                className="rounded-xl bg-[#2563EB] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
-              >
-                {quickRegisterMut.isPending ? "Registering..." : "Register Student"}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
 
-      {/* Clean, Simple New Admission Form Modal */}
-      {fullOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">
-                  New Admission Form ({admissionMode === "online" ? "Online" : "Offline"})
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Admission Number & Unique Student ID auto-generate honge.
-                </p>
+                {selectedStudent ? (
+                  <div className="flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs">
+                    <div>
+                      <p className="font-bold text-slate-900">{selectedStudent.fullName}</p>
+                      <p className="text-slate-600">
+                        {selectedStudent.phone || "No phone"} · {selectedStudent.email}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedStudent(null)}
+                      className="rounded-lg px-2 py-1 text-xs font-bold text-rose-600"
+                    >
+                      Change
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                      <input
+                        value={studentQuery}
+                        onChange={(e) => setStudentQuery(e.target.value)}
+                        placeholder="Search student by Name, Phone, or Email..."
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm"
+                      />
+                    </div>
+                    <div className="max-h-40 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-1">
+                      {searchingStudents ? (
+                        <p className="p-2 text-center text-xs text-slate-500">Searching...</p>
+                      ) : (studentSearchRes?.students ?? []).length === 0 ? (
+                        <p className="p-2 text-center text-xs text-slate-500">
+                          No registered student found.
+                        </p>
+                      ) : (
+                        (studentSearchRes?.students ?? []).map((st) => (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onClick={() => setSelectedStudent(st)}
+                            className="flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-colors hover:bg-blue-50"
+                          >
+                            <span className="font-bold text-slate-900">{st.fullName}</span>
+                            <span className="text-slate-500">
+                              {st.phone || st.email}
+                            </span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAdmissionMode("online")}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
-                    admissionMode === "online"
-                      ? "bg-[#2563EB] text-white"
-                      : "border border-slate-200 text-slate-600"
-                  }`}
-                >
-                  Online Form
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAdmissionMode("offline")}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
-                    admissionMode === "offline"
-                      ? "bg-[#2563EB] text-white"
-                      : "border border-slate-200 text-slate-600"
-                  }`}
-                >
-                  Offline Entry
-                </button>
-                <button type="button" onClick={() => setFullOpen(false)} className="ml-2 text-slate-400">
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-            </div>
 
-            <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {/* 2. Select Course */}
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">
-                  Full Name *
-                </label>
-                <input
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Enter student full name"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">
-                  Guardian Name
-                </label>
-                <input
-                  value={guardianName}
-                  onChange={(e) => setGuardianName(e.target.value)}
-                  placeholder="Enter parent / guardian name"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">
-                  Date of Birth
-                </label>
-                <input
-                  type="date"
-                  value={dateOfBirth}
-                  onChange={(e) => setDateOfBirth(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">Gender</label>
-                <select
-                  value={gender}
-                  onChange={(e) =>
-                    setGender(e.target.value as "male" | "female" | "other" | "unspecified")
-                  }
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
-                >
-                  <option value="male">Male</option>
-                  <option value="female">Female</option>
-                  <option value="other">Other</option>
-                  <option value="unspecified">Unspecified</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">
-                  Phone Number *
-                </label>
-                <input
-                  value={mobileNumber}
-                  onChange={(e) => setMobileNumber(e.target.value)}
-                  placeholder="Enter phone number"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">
-                  Email ID
-                </label>
-                <input
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="student@email.com"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-semibold text-slate-600">
-                  Assign Course (Optional)
+                  Select Course *
                 </label>
                 <select
                   value={courseId}
                   onChange={(e) => setCourseId(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
                 >
-                  <option value="">No Course Assigned</option>
-                  {(overview?.courses ?? []).map((c) => (
+                  <option value="">Choose Course</option>
+                  {coursesList.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.title}
+                      {c.title} (₹{c.priceInr.toLocaleString("en-IN")})
                     </option>
                   ))}
                 </select>
               </div>
 
-              <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-semibold text-slate-600">Address</label>
-                <textarea
-                  value={fullAddress}
-                  onChange={(e) => setFullAddress(e.target.value)}
-                  rows={2}
-                  placeholder="Enter full residential address"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm"
-                />
+              {/* 3. Payment Type */}
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Payment Mode *
+                </label>
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
+                >
+                  <option value="Online (Auto-Enroll)">Online Payment (Auto-Enroll)</option>
+                  <option value="UPI">UPI</option>
+                  <option value="Cash">Cash (Offline)</option>
+                  <option value="Card">Card</option>
+                  <option value="Free / Scholarship">Free / Scholarship</option>
+                </select>
               </div>
             </div>
 
-            <label className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
-              <input
-                type="checkbox"
-                checked={autoApprove}
-                onChange={(e) => setAutoApprove(e.target.checked)}
-              />
-              Approve admission immediately & activate student account
-            </label>
+            {createAdmissionMut.isError ? (
+              <p className="mt-3 text-xs font-semibold text-rose-600">
+                {createAdmissionMut.error instanceof Error
+                  ? createAdmissionMut.error.message
+                  : "Failed to save admission."}
+              </p>
+            ) : null}
 
             <div className="mt-6 flex justify-end gap-2 border-t border-slate-100 pt-4">
               <button
                 type="button"
-                onClick={() => setFullOpen(false)}
+                onClick={() => setFormOpen(false)}
                 className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                disabled={
-                  !fullName.trim() || mobileNumber.trim().length < 6 || fullAdmissionMut.isPending
-                }
-                onClick={() => fullAdmissionMut.mutate()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-5 py-2.5 text-xs font-bold text-white disabled:opacity-50"
+                disabled={!selectedStudent || !courseId || createAdmissionMut.isPending}
+                onClick={() => createAdmissionMut.mutate()}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#2563EB] px-5 py-2.5 text-xs font-bold text-white transition-all hover:bg-[#1D4ED8] active:scale-95 disabled:opacity-50"
               >
                 <Plus className="h-4 w-4" />
-                {fullAdmissionMut.isPending ? "Submitting..." : "Submit Admission"}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {/* Rejection Reason Modal */}
-      {rejectTarget ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-            <h3 className="text-base font-bold text-slate-900">
-              Reject Admission — {rejectTarget.admissionNumber}
-            </h3>
-            <p className="mt-1 text-xs text-slate-500">
-              Applicant: {rejectTarget.fullName}. Rejection email will be sent if email is present.
-            </p>
-            <textarea
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="Enter reason for rejection..."
-              rows={3}
-              className="mt-4 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm"
-            />
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setRejectTarget(null)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={rejectMut.isPending}
-                onClick={() => rejectMut.mutate()}
-                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white"
-              >
-                {rejectMut.isPending ? "Rejecting..." : "Confirm Reject"}
+                {createAdmissionMut.isPending ? "Enrolling..." : "Confirm Admission & Enroll"}
               </button>
             </div>
           </div>
@@ -830,11 +513,12 @@ export default function AdminAdmissionsPage() {
             <div className="flex items-start justify-between border-b border-slate-200 pb-4">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
-                  {overview?.tenant.name ?? "DevSamp Coaching Institute"}
+                  DevSamp Coaching Institute
                 </p>
                 <h3 className="mt-0.5 text-lg font-bold text-slate-900">Admission Receipt</h3>
                 <p className="text-xs text-slate-500">
-                  Receipt No: {receiptTarget.receiptNumber ?? `RCPT-${receiptTarget.admissionNumber}`}
+                  Receipt No:{" "}
+                  {receiptTarget.receiptNumber ?? `RCPT-${receiptTarget.admissionNumber}`}
                 </p>
               </div>
               <button
@@ -860,29 +544,29 @@ export default function AdminAdmissionsPage() {
                 <p className="font-bold text-slate-900">{receiptTarget.fullName}</p>
               </div>
               <div>
-                <p className="text-slate-500">Guardian Name</p>
-                <p className="font-semibold text-slate-700">{receiptTarget.fatherName || "—"}</p>
-              </div>
-              <div>
                 <p className="text-slate-500">Phone Number</p>
                 <p className="font-semibold text-slate-700">{receiptTarget.mobileNumber}</p>
               </div>
               <div>
-                <p className="text-slate-500">Course</p>
+                <p className="text-slate-500">Enrolled Course</p>
                 <p className="font-semibold text-slate-700">
                   {(receiptTarget.courseId ? courseTitleMap.get(receiptTarget.courseId) : null) ??
                     "General Admission"}
                 </p>
               </div>
               <div>
-                <p className="text-slate-500">Admission Date</p>
-                <p className="font-semibold text-slate-700">{receiptTarget.admissionDate}</p>
+                <p className="text-slate-500">Payment Mode</p>
+                <p className="font-semibold text-slate-700">{receiptTarget.paymentMethod}</p>
               </div>
               <div>
-                <p className="text-slate-500">Status</p>
-                <p className="font-bold uppercase text-emerald-600">
-                  {receiptTarget.admissionStatus}
+                <p className="text-slate-500">Amount Paid</p>
+                <p className="text-base font-bold text-emerald-600">
+                  ₹{receiptTarget.registrationFeeInr.toLocaleString("en-IN")}
                 </p>
+              </div>
+              <div>
+                <p className="text-slate-500">Admission Date</p>
+                <p className="font-semibold text-slate-700">{receiptTarget.admissionDate}</p>
               </div>
             </div>
 

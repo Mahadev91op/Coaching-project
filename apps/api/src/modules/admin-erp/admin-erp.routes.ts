@@ -1518,11 +1518,17 @@ export function createAdminErpRoutes(): Hono {
       .limit(limit)
       .offset(offset);
 
+    const courses = await db
+      .select({ id: schema.courses.id, title: schema.courses.title, priceInr: schema.courses.priceInr })
+      .from(schema.courses)
+      .where(eq(schema.courses.tenantId, tenant.id));
+
     c.header("Cache-Control", "no-store");
     return c.json({
       success: true,
       data: {
         summary,
+        courses,
         admissions: rows,
         pagination: { page: safePage, limit, total: filteredTotal, totalPages },
       },
@@ -1532,43 +1538,33 @@ export function createAdminErpRoutes(): Hono {
   router.post("/admissions", async (c) => {
     const parsed = z
       .object({
-        fullName: z.string().trim().min(2).max(120),
-        mobileNumber: z.string().trim().min(6).max(25),
-        alternateMobile: z.string().trim().max(25).optional(),
-        whatsappNumber: z.string().trim().max(25).optional(),
+        studentId: z.string().uuid().optional(),
+        fullName: z.string().trim().min(2).max(120).optional(),
+        mobileNumber: z.string().trim().min(6).max(25).optional(),
         email: z.string().trim().toLowerCase().email().optional().or(z.literal("")),
         fatherName: z.string().trim().max(120).optional(),
-        motherName: z.string().trim().max(120).optional(),
         dateOfBirth: z.string().trim().max(30).optional(),
         gender: z.enum(STUDENT_GENDERS).optional(),
-        bloodGroup: z.string().trim().max(15).optional(),
-        profilePhotoUrl: z.string().trim().max(500_000).optional(),
         fullAddress: z.string().trim().max(400).optional(),
-        state: z.string().trim().max(80).optional(),
-        district: z.string().trim().max(80).optional(),
-        city: z.string().trim().max(80).optional(),
-        pinCode: z.string().trim().max(12).optional(),
-        previousSchool: z.string().trim().max(160).optional(),
-        previousClass: z.string().trim().max(60).optional(),
-        previousMarks: z.string().trim().max(60).optional(),
         admissionMode: z.enum(["online", "offline"]).optional(),
         admissionSource: z.string().trim().max(80).optional(),
         admissionDate: z.string().trim().max(30).optional(),
         admissionStatus: z.enum(["pending", "approved", "rejected"]).optional(),
-        batchName: z.string().trim().max(120).optional(),
         courseId: z.string().uuid().optional().or(z.literal("")),
-        documentsJson: z.string().optional(),
         registrationFeeInr: z.number().int().min(0).max(500_000).optional(),
         feePaymentStatus: z.enum(["paid", "pending", "waived"]).optional(),
         paymentMethod: z.string().trim().max(60).optional(),
       })
       .safeParse(await c.req.json().catch(() => ({})));
 
-    if (!parsed.success) {
+    if (!parsed.success || (!parsed.data.studentId && (!parsed.data.fullName || !parsed.data.mobileNumber))) {
       return c.json(
         {
           success: false,
-          error: { code: "VALIDATION_ERROR", message: "Full name and valid mobile number are required." },
+          error: {
+            code: "VALIDATION_ERROR",
+            message: "Select a registered student and course.",
+          },
         },
         400,
       );
@@ -1579,37 +1575,98 @@ export function createAdminErpRoutes(): Hono {
     const randCode = Math.floor(1000 + Math.random() * 9000);
     const year = new Date().getFullYear();
     const admissionNumber = `ADM-${year}-${randCode}`;
-    const uniqueStudentId = `DS-STU-${randCode}`;
-    const status = d.admissionStatus ?? "pending";
-    const feeInr = d.registrationFeeInr ?? 0;
-    const feeStatus = d.feePaymentStatus ?? (feeInr > 0 ? "paid" : "pending");
-    const receiptNumber =
-      feeStatus === "paid" && feeInr > 0 ? `RCPT-ADM-${year}-${randCode}` : null;
 
-    const studentEmail =
-      d.email && d.email.length > 0
-        ? d.email
-        : `${d.mobileNumber.replace(/\D/g, "") || randCode}@phone.devsamp.local`;
+    let studentUser:
+      | {
+          id: string;
+          fullName: string;
+          email: string;
+          phone: string | null;
+          gender: string;
+          rollNumber: string | null;
+        }
+      | undefined;
 
-    // Create linked user student account
-    const [studentUser] = await db
-      .insert(schema.users)
-      .values({
-        tenantId: tenant.id,
-        fullName: d.fullName,
-        email: studentEmail,
-        phone: d.mobileNumber,
-        gender: d.gender ?? "unspecified",
-        rollNumber: uniqueStudentId,
-        batchName: d.batchName || "CS Foundation — Batch A",
-        avatarUrl: d.profilePhotoUrl || null,
-        guardianName: d.fatherName || d.motherName || null,
-        guardianPhone: d.alternateMobile || d.whatsappNumber || d.mobileNumber,
-        guardianRelation: d.fatherName ? "Father" : d.motherName ? "Mother" : null,
-        status: status === "approved" ? "active" : status === "rejected" ? "inactive" : "pending",
-        role: "student",
-      })
-      .returning();
+    if (d.studentId) {
+      const [found] = await db
+        .select({
+          id: schema.users.id,
+          fullName: schema.users.fullName,
+          email: schema.users.email,
+          phone: schema.users.phone,
+          gender: schema.users.gender,
+          rollNumber: schema.users.rollNumber,
+        })
+        .from(schema.users)
+        .where(and(eq(schema.users.id, d.studentId), eq(schema.users.tenantId, tenant.id)))
+        .limit(1);
+
+      if (!found) {
+        return c.json(
+          { success: false, error: { code: "NOT_FOUND", message: "Selected student not found." } },
+          404,
+        );
+      }
+      studentUser = found;
+      await db
+        .update(schema.users)
+        .set({ status: "active", updatedAt: new Date() })
+        .where(eq(schema.users.id, found.id));
+    }
+
+    const uniqueStudentId = studentUser?.rollNumber || `DS-STU-${randCode}`;
+    const resolvedName = studentUser?.fullName ?? d.fullName!;
+    const resolvedMobile = studentUser?.phone ?? d.mobileNumber ?? "N/A";
+    const resolvedEmail = studentUser?.email ?? d.email ?? "";
+    const resolvedGender = (studentUser?.gender as typeof STUDENT_GENDERS[number]) ?? d.gender ?? "unspecified";
+
+    const [courseRow] = d.courseId
+      ? await db
+          .select({ id: schema.courses.id, title: schema.courses.title, priceInr: schema.courses.priceInr })
+          .from(schema.courses)
+          .where(and(eq(schema.courses.id, d.courseId), eq(schema.courses.tenantId, tenant.id)))
+          .limit(1)
+      : [];
+
+    const isFree = (d.paymentMethod ?? "").toLowerCase().includes("free");
+    const feeInr =
+      d.registrationFeeInr !== undefined
+        ? d.registrationFeeInr
+        : isFree
+          ? 0
+          : (courseRow?.priceInr ?? 0);
+    const feeStatus = isFree ? "waived" : (d.feePaymentStatus ?? "paid");
+    const receiptNumber = `RCPT-ADM-${year}-${randCode}`;
+    const status = d.admissionStatus ?? "approved";
+
+    if (!studentUser) {
+      const studentEmail =
+        resolvedEmail && resolvedEmail.length > 0
+          ? resolvedEmail
+          : `${resolvedMobile.replace(/\D/g, "") || randCode}@phone.devsamp.local`;
+      const [createdUser] = await db
+        .insert(schema.users)
+        .values({
+          tenantId: tenant.id,
+          fullName: resolvedName,
+          email: studentEmail,
+          phone: resolvedMobile,
+          gender: resolvedGender,
+          rollNumber: uniqueStudentId,
+          guardianName: d.fatherName || null,
+          status: "active",
+          role: "student",
+        })
+        .returning({
+          id: schema.users.id,
+          fullName: schema.users.fullName,
+          email: schema.users.email,
+          phone: schema.users.phone,
+          gender: schema.users.gender,
+          rollNumber: schema.users.rollNumber,
+        });
+      studentUser = createdUser;
+    }
 
     const [created] = await db
       .insert(schema.studentAdmissions)
@@ -1618,35 +1675,21 @@ export function createAdminErpRoutes(): Hono {
         studentId: studentUser?.id ?? null,
         admissionNumber,
         uniqueStudentId,
-        admissionMode: d.admissionMode ?? "online",
-        admissionSource: d.admissionSource || "Direct Walk-in",
+        admissionMode: d.admissionMode ?? ((d.paymentMethod ?? "").toLowerCase().includes("online") ? "online" : "offline"),
+        admissionSource: d.admissionSource || d.paymentMethod || "Admission Desk",
         admissionDate: d.admissionDate || new Date().toISOString().slice(0, 10),
         admissionStatus: status,
-        profilePhotoUrl: d.profilePhotoUrl || null,
-        fullName: d.fullName,
+        fullName: resolvedName,
         fatherName: d.fatherName || null,
-        motherName: d.motherName || null,
         dateOfBirth: d.dateOfBirth || null,
-        gender: d.gender ?? "unspecified",
-        bloodGroup: d.bloodGroup || null,
-        mobileNumber: d.mobileNumber,
-        alternateMobile: d.alternateMobile || null,
-        email: d.email || null,
-        whatsappNumber: d.whatsappNumber || d.mobileNumber,
+        gender: resolvedGender,
+        mobileNumber: resolvedMobile,
+        email: resolvedEmail || null,
         fullAddress: d.fullAddress || null,
-        state: d.state || null,
-        district: d.district || null,
-        city: d.city || null,
-        pinCode: d.pinCode || null,
-        previousSchool: d.previousSchool || null,
-        previousClass: d.previousClass || null,
-        previousMarks: d.previousMarks || null,
-        batchName: d.batchName || "CS Foundation — Batch A",
         courseId: d.courseId || null,
-        documentsJson: d.documentsJson || "[]",
         registrationFeeInr: feeInr,
         feePaymentStatus: feeStatus,
-        paymentMethod: d.paymentMethod || "Cash",
+        paymentMethod: d.paymentMethod || "Online (Auto-Enroll)",
         receiptNumber,
       })
       .returning();
@@ -1655,38 +1698,63 @@ export function createAdminErpRoutes(): Hono {
       await db.insert(schema.feeInvoices).values({
         tenantId: tenant.id,
         studentId: studentUser.id,
-        title: `Admission Registration Fee (${admissionNumber})`,
+        title: courseRow
+          ? `Course Admission — ${courseRow.title} (${admissionNumber})`
+          : `Admission Registration (${admissionNumber})`,
         amountInr: feeInr,
         dueDateLabel: d.admissionDate || new Date().toISOString().slice(0, 10),
-        status: feeStatus === "paid" ? "paid" : "pending",
-        paymentMethod: feeStatus === "paid" ? d.paymentMethod || "Cash" : null,
+        status: "paid",
+        paymentMethod: d.paymentMethod || "Online (Auto-Enroll)",
         receiptNumber,
       });
     }
 
-    if (studentUser && d.courseId && status === "approved") {
-      await db.insert(schema.enrollments).values({
-        tenantId: tenant.id,
-        studentId: studentUser.id,
-        courseId: d.courseId,
-        amountInr: feeInr,
-        paymentProvider: "admission_desk",
-        razorpayOrderId: `ADM_${admissionNumber}`,
-        razorpayPaymentId: receiptNumber ?? `PAY_${admissionNumber}`,
-        paymentMethod: d.paymentMethod || "Cash",
-        status: "active",
-      });
+    if (studentUser && d.courseId) {
+      const [existingEnroll] = await db
+        .select({ id: schema.enrollments.id })
+        .from(schema.enrollments)
+        .where(
+          and(
+            eq(schema.enrollments.tenantId, tenant.id),
+            eq(schema.enrollments.studentId, studentUser.id),
+            eq(schema.enrollments.courseId, d.courseId),
+          ),
+        )
+        .limit(1);
+
+      if (!existingEnroll) {
+        const startDate = d.admissionDate || new Date().toISOString().slice(0, 10);
+        await db.insert(schema.enrollments).values({
+          tenantId: tenant.id,
+          studentId: studentUser.id,
+          courseId: d.courseId,
+          amountInr: feeInr,
+          assignmentType: isFree ? "free" : "paid",
+          paymentProvider: "admission_desk",
+          razorpayOrderId: `ADM_${admissionNumber}`,
+          razorpayPaymentId: receiptNumber,
+          paymentMethod: d.paymentMethod || "Online (Auto-Enroll)",
+          status: "active",
+          startDate,
+          accessEnabled: true,
+          historyJson: JSON.stringify([
+            {
+              id: crypto.randomUUID(),
+              action: "Auto-Enrolled via Admission",
+              note: `${courseRow?.title ?? "Course"} (${d.paymentMethod || "Online"}) · ₹${feeInr}`,
+              at: new Date().toISOString(),
+            },
+          ]),
+        });
+      }
     }
 
     const emailSent = await trySendStudentEmail({
-      email: d.email,
-      studentName: d.fullName,
-      subject: `${tenant.name}: Admission Registered (${admissionNumber})`,
-      heading:
-        status === "approved"
-          ? `Admission Confirmed — ${admissionNumber}`
-          : `Admission Received — ${admissionNumber}`,
-      body: `Your admission entry (${admissionNumber}, Student ID: ${uniqueStudentId}) for batch "${d.batchName || "CS Foundation — Batch A"}" has been recorded with status "${status.toUpperCase()}".${receiptNumber ? ` Registration Fee Receipt: ${receiptNumber} (₹${feeInr}).` : ""}`,
+      email: resolvedEmail,
+      studentName: resolvedName,
+      subject: `${tenant.name}: Course Admission Confirmed (${admissionNumber})`,
+      heading: `Admission & Course Enrollment Confirmed — ${admissionNumber}`,
+      body: `You have been enrolled in "${courseRow?.title ?? "your selected course"}" (${d.paymentMethod || "Online"}) with Receipt ${receiptNumber}. Your Student Portal access is active!`,
     });
 
     return c.json({ success: true, data: { ...created, emailSent } }, 201);
