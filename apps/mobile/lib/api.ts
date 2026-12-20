@@ -6,7 +6,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
  * in AsyncStorage (Android/iOS) + localStorage (Web) for unlimited-lifetime sessions.
  */
 
-const DEFAULT_API_BASE = "http://localhost:4000";
+const DEFAULT_API_BASE = "https://coaching-project-9gri.onrender.com";
+const REQUEST_TIMEOUT_MS = 45_000;
 const USER_STORAGE_KEY = "devsamp_active_user_id";
 const COURSE_STORAGE_KEY = "devsamp_active_course_id";
 const PENDING_COURSE_KEY = "devsamp_pending_course_id";
@@ -138,16 +139,50 @@ export function clearActiveUser() {
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   await hydrateSession();
   const url = `${getApiBaseUrl()}${path}`;
-  const res = await fetch(url, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      "x-tenant-code": activeTenantCode,
-      ...(activeUserId ? { "x-user-id": activeUserId } : {}),
-      ...(activeCourseId ? { "x-course-id": activeCourseId } : {}),
-      ...init?.headers,
-    },
-  });
+  const method = (init?.method ?? "GET").toUpperCase();
+  const maxAttempts = method === "GET" ? 2 : 1;
+
+  let res: Response | null = null;
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      res = await fetch(url, {
+        ...init,
+        signal: init?.signal ?? controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-code": activeTenantCode,
+          ...(activeUserId ? { "x-user-id": activeUserId } : {}),
+          ...(activeCourseId ? { "x-course-id": activeCourseId } : {}),
+          ...init?.headers,
+        },
+      });
+      clearTimeout(timer);
+      if (res.status >= 502 && res.status <= 504 && attempt < maxAttempts - 1) {
+        await new Promise<void>((r) => setTimeout(() => r(), 1500));
+        continue;
+      }
+      break;
+    } catch (err) {
+      clearTimeout(timer);
+      lastError = err;
+      if (attempt < maxAttempts - 1) {
+        await new Promise<void>((r) => setTimeout(() => r(), 1500));
+        continue;
+      }
+    }
+  }
+
+  if (!res) {
+    throw new Error(
+      lastError instanceof Error && lastError.name === "AbortError"
+        ? "Server wakeup timed out. Please retry."
+        : "Unable to connect to DevSamp server. Please check your internet connection.",
+    );
+  }
 
   const json = (await res.json()) as {
     success: boolean;

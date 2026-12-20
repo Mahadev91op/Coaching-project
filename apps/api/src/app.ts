@@ -1,5 +1,7 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { sql } from "drizzle-orm";
+import { createDbClient } from "@devsamp/database";
 import type { ApiSuccessResponse, HealthCheckStatus } from "@devsamp/types";
 import { PLATFORM_NAME } from "@devsamp/config";
 import { createStudentPortalRoutes } from "./modules/student-portal/student-portal.routes.js";
@@ -21,7 +23,12 @@ export function createApp(): Hono {
     }),
   );
 
-  app.get("/health", (c) => {
+  app.get("/health", async (c) => {
+    const checkDb = c.req.query("db") === "1";
+    if (checkDb && process.env.DATABASE_URL) {
+      const db = createDbClient(process.env.DATABASE_URL);
+      await db.execute(sql`SELECT 1`);
+    }
     const payload: ApiSuccessResponse<HealthCheckStatus> = {
       success: true,
       data: {

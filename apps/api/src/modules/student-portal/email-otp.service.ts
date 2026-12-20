@@ -7,12 +7,15 @@ export interface SendEmailOtpParams {
   expiresAtIst?: string;
 }
 
-export async function sendEmailOtpMail({
-  to,
-  otpCode,
-  purpose,
-  expiresAtIst,
-}: SendEmailOtpParams): Promise<void> {
+export interface SendStudentNoticeParams {
+  to: string;
+  studentName: string;
+  subject: string;
+  heading: string;
+  body: string;
+}
+
+function getMailerConfig() {
   const host = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
   const port = Number(process.env.SMTP_PORT?.trim() || "465");
   const user = process.env.SMTP_USER?.trim();
@@ -29,6 +32,27 @@ export async function sendEmailOtpMail({
     secure: port === 465,
     auth: { user, pass },
   });
+
+  return { transporter, from };
+}
+
+export function isDeliverableStudentEmail(email?: string | null): email is string {
+  if (!email) return false;
+  const trimmed = email.trim().toLowerCase();
+  return (
+    trimmed.includes("@") &&
+    !trimmed.endsWith("@phone.devsamp.local") &&
+    !trimmed.endsWith("@example.com")
+  );
+}
+
+export async function sendEmailOtpMail({
+  to,
+  otpCode,
+  purpose,
+  expiresAtIst,
+}: SendEmailOtpParams): Promise<void> {
+  const { transporter, from } = getMailerConfig();
 
   const subject =
     purpose === "verify_email"
@@ -56,6 +80,32 @@ export async function sendEmailOtpMail({
           <span style="font-size: 28px; font-weight: 800; letter-spacing: 0.35em; color: #18181b;">${otpCode}</span>
         </div>
         <p style="margin: 0; font-size: 12px; color: #71717a;">If you did not request this code, you can safely ignore this email.</p>
+      </div>
+    `,
+  });
+}
+
+export async function sendStudentNoticeMail({
+  to,
+  studentName,
+  subject,
+  heading,
+  body,
+}: SendStudentNoticeParams): Promise<void> {
+  const { transporter, from } = getMailerConfig();
+
+  await transporter.sendMail({
+    from,
+    to,
+    subject,
+    text: `DevSamp Coaching\n\nHi ${studentName},\n\n${heading}\n\n${body}\n\n— DevSamp Institute Administration`,
+    html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 28px 24px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px;">
+        <p style="margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #2563eb;">DevSamp Coaching</p>
+        <h2 style="margin: 0 0 12px; font-size: 20px; font-weight: 700; color: #0f172a;">${heading}</h2>
+        <p style="margin: 0 0 12px; font-size: 14px; color: #334155;">Hi <strong>${studentName}</strong>,</p>
+        <p style="margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #475569;">${body}</p>
+        <p style="margin: 0; font-size: 12px; color: #64748b;">— DevSamp Institute Administration</p>
       </div>
     `,
   });

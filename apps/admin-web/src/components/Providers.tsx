@@ -1,9 +1,28 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
+export type AdminTheme = "dark" | "light";
+
+interface AdminThemeContextValue {
+  theme: AdminTheme;
+  toggleTheme: () => void;
+}
+
+const AdminThemeContext = createContext<AdminThemeContextValue>({
+  theme: "dark",
+  toggleTheme: () => undefined,
+});
+
+export function useAdminTheme() {
+  return useContext(AdminThemeContext);
+}
+
+const THEME_STORAGE_KEY = "devsamp_admin_theme";
+
 export function Providers({ children }: { children: React.ReactNode }) {
+  const [theme, setTheme] = useState<AdminTheme>("dark");
   const [client] = useState(
     () =>
       new QueryClient({
@@ -18,5 +37,36 @@ export function Providers({ children }: { children: React.ReactNode }) {
       }),
   );
 
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved === "light" || saved === "dark") {
+        setTheme(saved);
+        document.documentElement.setAttribute("data-admin-theme", saved);
+        return;
+      }
+    } catch {
+      // ignore storage read errors
+    }
+    document.documentElement.setAttribute("data-admin-theme", "dark");
+  }, []);
+
+  const toggleTheme = () => {
+    setTheme((prev) => {
+      const next: AdminTheme = prev === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-admin-theme", next);
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch {
+        // ignore storage write errors
+      }
+      return next;
+    });
+  };
+
+  return (
+    <AdminThemeContext.Provider value={{ theme, toggleTheme }}>
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    </AdminThemeContext.Provider>
+  );
 }

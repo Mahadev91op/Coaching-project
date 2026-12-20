@@ -3,7 +3,8 @@
  * Connects to Neon PostgreSQL via apps/api.
  */
 
-const DEFAULT_API_BASE = "http://localhost:4000";
+const DEFAULT_API_BASE = "https://coaching-project-9gri.onrender.com";
+const REQUEST_TIMEOUT_MS = 45_000;
 const USER_KEY = "devsamp_web_user_id";
 const COURSE_KEY = "devsamp_web_course_id";
 const PENDING_COURSE_KEY = "devsamp_web_pending_course_id";
@@ -92,21 +93,43 @@ export const webSession = {
 export async function webApi<T>(path: string, init?: RequestInit): Promise<T> {
   const userId = webSession.getUserId();
   const courseId = webSession.getCourseId();
+  const method = (init?.method ?? "GET").toUpperCase();
+  const maxAttempts = method === "GET" ? 2 : 1;
 
-  let res: Response;
-  try {
-    res = await fetch(`${getWebApiBaseUrl()}${path}`, {
-      ...init,
-      headers: {
-        "Content-Type": "application/json",
-        "x-tenant-code": "NORTH1",
-        ...(userId ? { "x-user-id": userId } : {}),
-        ...(courseId ? { "x-course-id": courseId } : {}),
-        ...init?.headers,
-      },
-    });
-  } catch {
-    throw new Error("Unable to reach DevSamp API server. Ensure the backend is running.");
+  let res: Response | null = null;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      res = await fetch(`${getWebApiBaseUrl()}${path}`, {
+        ...init,
+        signal: init?.signal ?? controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-code": "NORTH1",
+          ...(userId ? { "x-user-id": userId } : {}),
+          ...(courseId ? { "x-course-id": courseId } : {}),
+          ...init?.headers,
+        },
+      });
+      clearTimeout(timer);
+      if (res.status >= 502 && res.status <= 504 && attempt < maxAttempts - 1) {
+        await new Promise((r) => setTimeout(r, 1500));
+        continue;
+      }
+      break;
+    } catch {
+      clearTimeout(timer);
+      if (attempt < maxAttempts - 1) {
+        await new Promise((r) => setTimeout(r, 1500));
+        continue;
+      }
+      throw new Error("Unable to reach DevSamp API server. Please check your internet connection.");
+    }
+  }
+
+  if (!res) {
+    throw new Error("Unable to reach DevSamp API server. Please try again.");
   }
 
   const json = (await res.json()) as {

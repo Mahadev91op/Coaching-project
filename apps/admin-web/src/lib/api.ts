@@ -3,7 +3,7 @@
  * Connects directly to Neon PostgreSQL via apps/api.
  */
 
-const DEFAULT_API_BASE = "http://localhost:4000";
+const DEFAULT_API_BASE = "https://coaching-project-9gri.onrender.com";
 
 export function getAdminApiBaseUrl(): string {
   const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
@@ -23,14 +23,24 @@ export async function adminApi<T>(path: string, init?: RequestInit): Promise<T> 
     },
   });
 
-  const json = (await res.json()) as {
-    success: boolean;
+  const rawText = await res.text();
+  type ApiEnvelope = {
+    success?: boolean;
     data?: T;
     error?: { message?: string };
   };
+  let json: ApiEnvelope | null = null;
 
-  if (!res.ok || !json.success || json.data === undefined) {
-    throw new Error(json.error?.message ?? `Request failed (${res.status})`);
+  try {
+    json = rawText ? (JSON.parse(rawText) as ApiEnvelope) : null;
+  } catch {
+    throw new Error(
+      `API returned non-JSON response (${res.status}): ${rawText.slice(0, 120) || "Empty response"}`,
+    );
+  }
+
+  if (!res.ok || !json?.success || json.data === undefined) {
+    throw new Error(json?.error?.message ?? `Request failed (${res.status})`);
   }
 
   return json.data;
@@ -60,6 +70,7 @@ export interface AdminOverviewPayload {
     fullName: string;
     email: string;
     phone: string | null;
+    gender?: string;
     rollNumber: string | null;
     batchName: string | null;
     guardianName: string | null;

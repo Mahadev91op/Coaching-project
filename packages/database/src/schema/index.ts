@@ -33,6 +33,7 @@ export const users = pgTable("users", {
   fullName: text("full_name").notNull(),
   role: text("role").notNull().default("student"),
   phone: text("phone"),
+  gender: text("gender").notNull().default("unspecified"),
   rollNumber: text("roll_number"),
   batchName: text("batch_name"),
   avatarUrl: text("avatar_url"),
@@ -86,6 +87,12 @@ export const enrollments = pgTable("enrollments", {
   razorpayPaymentId: text("razorpay_payment_id").notNull(),
   paymentMethod: text("payment_method").notNull().default("UPI (Test)"),
   status: text("status").notNull().default("active"),
+  assignmentType: text("assignment_type").notNull().default("paid"), // free | paid
+  startDate: text("start_date"),
+  endDate: text("end_date"),
+  progressPercent: integer("progress_percent").notNull().default(0),
+  accessEnabled: boolean("access_enabled").notNull().default(true),
+  historyJson: text("history_json").notNull().default("[]"),
   enrolledAt: timestamp("enrolled_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -339,4 +346,69 @@ export const loginLogs = pgTable("login_logs", {
   contact: text("contact").notNull(),
   method: text("method").notNull().default("phone"), // phone | email
   loggedInAt: timestamp("logged_in_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const studentAdmissions = pgTable("student_admissions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  studentId: uuid("student_id").references(() => users.id, { onDelete: "set null" }),
+  admissionNumber: text("admission_number").notNull(),
+  uniqueStudentId: text("unique_student_id").notNull(),
+  admissionMode: text("admission_mode").notNull().default("online"), // online | offline
+  admissionSource: text("admission_source").notNull().default("Direct Walk-in"),
+  admissionDate: text("admission_date").notNull(),
+  admissionStatus: text("admission_status").notNull().default("pending"), // pending | approved | rejected
+  rejectionReason: text("rejection_reason"),
+  profilePhotoUrl: text("profile_photo_url"),
+  fullName: text("full_name").notNull(),
+  fatherName: text("father_name"),
+  motherName: text("mother_name"),
+  dateOfBirth: text("date_of_birth"),
+  gender: text("gender").notNull().default("unspecified"),
+  bloodGroup: text("blood_group"),
+  mobileNumber: text("mobile_number").notNull(),
+  alternateMobile: text("alternate_mobile"),
+  email: text("email"),
+  whatsappNumber: text("whatsapp_number"),
+  fullAddress: text("full_address"),
+  state: text("state"),
+  district: text("district"),
+  city: text("city"),
+  pinCode: text("pin_code"),
+  previousSchool: text("previous_school"),
+  previousClass: text("previous_class"),
+  previousMarks: text("previous_marks"),
+  batchName: text("batch_name"),
+  courseId: uuid("course_id"),
+  documentsJson: text("documents_json").notNull().default("[]"),
+  registrationFeeInr: integer("registration_fee_inr").notNull().default(0),
+  feePaymentStatus: text("fee_payment_status").notNull().default("pending"), // paid | pending | waived
+  paymentMethod: text("payment_method").notNull().default("Cash"),
+  receiptNumber: text("receipt_number"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const studentProfileExtensions = pgTable("student_profile_extensions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  studentId: uuid("student_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  emergencyName: text("emergency_name"),
+  emergencyPhone: text("emergency_phone"),
+  emergencyRelation: text("emergency_relation"),
+  importantRemarks: text("important_remarks"),
+  notesJson: text("notes_json").notNull().default("[]"),
+  customFieldsJson: text("custom_fields_json").notNull().default("[]"),
+  tagsJson: text("tags_json").notNull().default("[]"),
+  documentsJson: text("documents_json").notNull().default("[]"),
+  editHistoryJson: text("edit_history_json").notNull().default("[]"),
+  isVerified: boolean("is_verified").notNull().default(false),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
