@@ -42,6 +42,7 @@ Primary engineering contract for all AI coding agents and human contributors wor
 ## 5. Required Reading Before Making Changes
 
 Consult the relevant rule file under `.agent/rules/` and workflow under `.agent/workflows/`:
+
 - Start with `.agent/rules/00-project-overview.md` and `.agent/rules/01-architecture-rules.md`.
 - For backend/DB work: `06-backend-api-rules.md`, `07-database-drizzle-rules.md`, `08-multi-tenant-security-rules.md`, `09-authentication-authorization-rules.md`.
 - For frontend/mobile: `04-nextjs-web-rules.md`, `05-react-native-expo-rules.md`, `10-ui-ux-design-rules.md`, `15-accessibility-rules.md`.
@@ -59,6 +60,7 @@ Consult the relevant rule file under `.agent/rules/` and workflow under `.agent/
 ## 7. Definition of Done
 
 A change is complete only when:
+
 1. It respects tenant isolation, RBAC, and package boundaries.
 2. Inputs are validated with Zod and errors follow the standard API contract.
 3. Relevant unit/integration/E2E tests are added or updated.

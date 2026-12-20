@@ -130,10 +130,7 @@ export function ModuleWorkspace({ mod }: { mod: AdminModuleDef }) {
   };
 
   return (
-    <AdminShell
-      title={mod.title}
-      subtitle={`${mod.group} · Live Neon PostgreSQL management`}
-    >
+    <AdminShell title={mod.title} subtitle={`${mod.group} · Live Neon PostgreSQL management`}>
       {/* Interactive Feature Tabs */}
       <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-2xs">
         <div className="mb-2.5 flex items-center justify-between">

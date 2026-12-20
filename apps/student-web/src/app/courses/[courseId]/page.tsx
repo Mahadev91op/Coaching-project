@@ -30,11 +30,7 @@ interface DetailPayload {
   }>;
 }
 
-export default function CourseDetailWebPage({
-  params,
-}: {
-  params: Promise<{ courseId: string }>;
-}) {
+export default function CourseDetailWebPage({ params }: { params: Promise<{ courseId: string }> }) {
   const { courseId } = use(params);
   const router = useRouter();
   const qc = useQueryClient();
@@ -241,23 +237,25 @@ export default function CourseDetailWebPage({
             ) : (
               <>
                 <div className="mt-4 space-y-2">
-                  {["UPI (Razorpay Test)", "Card (Razorpay Test)", "NetBanking (Razorpay Test)"].map(
-                    (pm) => (
-                      <button
-                        key={pm}
-                        type="button"
-                        onClick={() => setPaymentMethod(pm)}
-                        className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-sm font-semibold transition-colors ${
-                          paymentMethod === pm
-                            ? "border-[#155EEF] bg-[#EFF4FF] text-[#155EEF]"
-                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                        }`}
-                      >
-                        <span>{pm}</span>
-                        {paymentMethod === pm ? <CheckCircle2 className="h-4 w-4" /> : null}
-                      </button>
-                    ),
-                  )}
+                  {[
+                    "UPI (Razorpay Test)",
+                    "Card (Razorpay Test)",
+                    "NetBanking (Razorpay Test)",
+                  ].map((pm) => (
+                    <button
+                      key={pm}
+                      type="button"
+                      onClick={() => setPaymentMethod(pm)}
+                      className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-sm font-semibold transition-colors ${
+                        paymentMethod === pm
+                          ? "border-[#155EEF] bg-[#EFF4FF] text-[#155EEF]"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span>{pm}</span>
+                      {paymentMethod === pm ? <CheckCircle2 className="h-4 w-4" /> : null}
+                    </button>
+                  ))}
                 </div>
 
                 {buyMutation.isError && (

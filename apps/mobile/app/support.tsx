@@ -63,7 +63,9 @@ export default function SupportScreen() {
             />
             <AnimatedPressable
               onPress={() => createMutation.mutate()}
-              disabled={createMutation.isPending || subject.trim().length < 3 || message.trim().length < 5}
+              disabled={
+                createMutation.isPending || subject.trim().length < 3 || message.trim().length < 5
+              }
               style={styles.btn}
             >
               <Text style={styles.btnText}>

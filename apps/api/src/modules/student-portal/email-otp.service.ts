@@ -13,6 +13,8 @@ export interface SendStudentNoticeParams {
   subject: string;
   heading: string;
   body: string;
+  actionLabel?: string;
+  actionUrl?: string;
 }
 
 function getMailerConfig() {
@@ -91,20 +93,28 @@ export async function sendStudentNoticeMail({
   subject,
   heading,
   body,
+  actionLabel,
+  actionUrl,
 }: SendStudentNoticeParams): Promise<void> {
   const { transporter, from } = getMailerConfig();
+
+  const ctaText = actionUrl ? `\n\n${actionLabel ?? "Auto-Login Link"}: ${actionUrl}` : "";
+  const ctaHtml = actionUrl
+    ? `<div style="margin: 22px 0;"><a href="${actionUrl}" style="display: inline-block; padding: 12px 22px; background: #2563eb; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 14px; border-radius: 10px;">${actionLabel ?? "Open Student Portal"}</a><p style="margin: 10px 0 0; font-size: 11px; color: #64748b; word-break: break-all;">Or copy link: ${actionUrl}</p></div>`
+    : "";
 
   await transporter.sendMail({
     from,
     to,
     subject,
-    text: `DevSamp Coaching\n\nHi ${studentName},\n\n${heading}\n\n${body}\n\n— DevSamp Institute Administration`,
+    text: `DevSamp Coaching\n\nHi ${studentName},\n\n${heading}\n\n${body}${ctaText}\n\n— DevSamp Institute Administration`,
     html: `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 28px 24px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px;">
         <p style="margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #2563eb;">DevSamp Coaching</p>
         <h2 style="margin: 0 0 12px; font-size: 20px; font-weight: 700; color: #0f172a;">${heading}</h2>
         <p style="margin: 0 0 12px; font-size: 14px; color: #334155;">Hi <strong>${studentName}</strong>,</p>
-        <p style="margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #475569;">${body}</p>
+        <p style="margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #475569; white-space: pre-line;">${body}</p>
+        ${ctaHtml}
         <p style="margin: 0; font-size: 12px; color: #64748b;">— DevSamp Institute Administration</p>
       </div>
     `,

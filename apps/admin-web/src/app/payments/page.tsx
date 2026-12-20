@@ -72,9 +72,7 @@ export default function AdminPaymentsPage() {
         </div>
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
           <p className="text-xs font-semibold text-slate-500">Total Invoices</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">
-            {data?.feeInvoices.length ?? 0}
-          </p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">{data?.feeInvoices.length ?? 0}</p>
         </div>
       </div>
 

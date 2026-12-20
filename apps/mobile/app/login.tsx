@@ -25,8 +25,10 @@ import LOGO_HORIZONTAL from "../assets/brand/logo-horizontal.png";
 
 function validateIndianPhone(raw: string): { valid: boolean; digits: string; error?: string } {
   const digits = raw.replace(/\D/g, "").slice(0, 10);
-  if (digits.length === 0) return { valid: false, digits, error: "Enter your 10-digit mobile number." };
-  if (digits.length < 10) return { valid: false, digits, error: `Enter ${10 - digits.length} more digit(s).` };
+  if (digits.length === 0)
+    return { valid: false, digits, error: "Enter your 10-digit mobile number." };
+  if (digits.length < 10)
+    return { valid: false, digits, error: `Enter ${10 - digits.length} more digit(s).` };
   if (!/^[6-9]\d{9}$/.test(digits)) {
     return { valid: false, digits, error: "Indian mobile numbers must start with 6, 7, 8, or 9." };
   }
@@ -86,8 +88,7 @@ export default function LoginScreen() {
   const phoneCheck = validateIndianPhone(phoneInput);
   const emailCheck = validateEmail(emailInput);
   const activeCheck = method === "phone" ? phoneCheck : emailCheck;
-  const displayContact =
-    method === "phone" ? `+91 ${phoneCheck.digits}` : emailCheck.value;
+  const displayContact = method === "phone" ? `+91 ${phoneCheck.digits}` : emailCheck.value;
 
   const triggerOtp = async () => {
     if (method === "email") {
@@ -311,9 +312,7 @@ export default function LoginScreen() {
                   containerStyle={{ flex: 1 }}
                   style={[styles.segmentBtn, mode === "signin" && styles.segmentActive]}
                 >
-                  <Text
-                    style={[styles.segmentText, mode === "signin" && styles.segmentTextActive]}
-                  >
+                  <Text style={[styles.segmentText, mode === "signin" && styles.segmentTextActive]}>
                     Sign in
                   </Text>
                 </AnimatedPressable>
@@ -327,9 +326,7 @@ export default function LoginScreen() {
                   containerStyle={{ flex: 1 }}
                   style={[styles.segmentBtn, mode === "signup" && styles.segmentActive]}
                 >
-                  <Text
-                    style={[styles.segmentText, mode === "signup" && styles.segmentTextActive]}
-                  >
+                  <Text style={[styles.segmentText, mode === "signup" && styles.segmentTextActive]}>
                     Sign up
                   </Text>
                 </AnimatedPressable>
@@ -358,10 +355,7 @@ export default function LoginScreen() {
                         color={method === "phone" ? colors.primary : colors.muted}
                       />
                       <Text
-                        style={[
-                          styles.methodText,
-                          method === "phone" && styles.methodTextActive,
-                        ]}
+                        style={[styles.methodText, method === "phone" && styles.methodTextActive]}
                       >
                         Mobile OTP
                       </Text>
@@ -381,10 +375,7 @@ export default function LoginScreen() {
                         color={method === "email" ? colors.primary : colors.muted}
                       />
                       <Text
-                        style={[
-                          styles.methodText,
-                          method === "email" && styles.methodTextActive,
-                        ]}
+                        style={[styles.methodText, method === "email" && styles.methodTextActive]}
                       >
                         Email OTP
                       </Text>
@@ -513,7 +504,11 @@ export default function LoginScreen() {
 
                   {infoNotice ? (
                     <View style={styles.infoBox}>
-                      <Ionicons name="information-circle-outline" size={16} color={colors.primary} />
+                      <Ionicons
+                        name="information-circle-outline"
+                        size={16}
+                        color={colors.primary}
+                      />
                       <Text style={styles.infoText}>{infoNotice}</Text>
                     </View>
                   ) : null}
@@ -664,7 +659,12 @@ const styles = StyleSheet.create({
     padding: 4,
     gap: 4,
   },
-  segmentBtn: { minHeight: 42, borderRadius: radius.sm, alignItems: "center", justifyContent: "center" },
+  segmentBtn: {
+    minHeight: 42,
+    borderRadius: radius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   segmentActive: { backgroundColor: colors.surface, ...cardShadow },
   segmentText: { fontSize: 14, fontWeight: "600", color: colors.muted },
   segmentTextActive: { color: colors.text },
@@ -777,7 +777,12 @@ const styles = StyleSheet.create({
   otpFooterRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   linkMuted: { fontSize: 13, fontWeight: "600", color: colors.muted },
   linkPrimary: { fontSize: 13, fontWeight: "700", color: colors.primary },
-  legalRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center" },
+  legalRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    alignItems: "center",
+  },
   legalMuted: { fontSize: 12, color: colors.muted },
   legalLink: { fontSize: 12, fontWeight: "700", color: colors.primary },
 });

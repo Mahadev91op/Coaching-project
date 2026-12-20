@@ -23,9 +23,7 @@ function readCookie(key: string): string | null {
   if (typeof document === "undefined") return null;
   try {
     const prefix = `${encodeURIComponent(key)}=`;
-    const match = document.cookie
-      .split("; ")
-      .find((part) => part.startsWith(prefix));
+    const match = document.cookie.split("; ").find((part) => part.startsWith(prefix));
     return match ? decodeURIComponent(match.slice(prefix.length)) : null;
   } catch {
     return null;

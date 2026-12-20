@@ -7,6 +7,7 @@ STATUS: Foundation initialized — placeholder landing page only. Role-based lay
 ## Planned Role-Specific Layouts
 
 Located under `src/components/layouts/` and `src/components/navigation/`:
+
 - Institute Owner
 - Admin
 - Academic Coordinator

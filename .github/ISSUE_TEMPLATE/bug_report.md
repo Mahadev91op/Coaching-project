@@ -6,9 +6,11 @@ labels: bug
 ---
 
 ## Summary
+
 Describe the bug clearly.
 
 ## Affected Application / Package
+
 - [ ] `apps/student-web`
 - [ ] `apps/admin-web`
 - [ ] `apps/mobile`
@@ -16,6 +18,7 @@ Describe the bug clearly.
 - [ ] `packages/*`
 
 ## Steps to Reproduce
+
 1.
 2.
 3.
@@ -25,6 +28,8 @@ Describe the bug clearly.
 ## Actual Behavior
 
 ## Tenant / Security Impact
+
 Does this affect tenant isolation, authorization, or data exposure?
+
 - [ ] No
 - [ ] Yes (if critical, follow `SECURITY.md` instead of posting publicly)

@@ -106,17 +106,59 @@ type QuickActionItem = {
 };
 
 const QUICK_ROW_1: QuickActionItem[] = [
-  { label: "Materials", icon: "document-text-outline", tintBg: "#EBF2FF", tintFg: "#155EEF", route: "/materials" },
-  { label: "Tasks", icon: "checkmark-done-outline", tintBg: "#ECFDF3", tintFg: "#079455", route: "/assignments" },
-  { label: "Doubts", icon: "chatbubble-ellipses-outline", tintBg: "#F4F3FF", tintFg: "#6938EF", route: "/doubts" },
-  { label: "Attendance", icon: "calendar-outline", tintBg: "#FFFAEB", tintFg: "#DC6803", route: "/attendance" },
+  {
+    label: "Materials",
+    icon: "document-text-outline",
+    tintBg: "#EBF2FF",
+    tintFg: "#155EEF",
+    route: "/materials",
+  },
+  {
+    label: "Tasks",
+    icon: "checkmark-done-outline",
+    tintBg: "#ECFDF3",
+    tintFg: "#079455",
+    route: "/assignments",
+  },
+  {
+    label: "Doubts",
+    icon: "chatbubble-ellipses-outline",
+    tintBg: "#F4F3FF",
+    tintFg: "#6938EF",
+    route: "/doubts",
+  },
+  {
+    label: "Attendance",
+    icon: "calendar-outline",
+    tintBg: "#FFFAEB",
+    tintFg: "#DC6803",
+    route: "/attendance",
+  },
 ];
 
 const QUICK_ROW_2: QuickActionItem[] = [
-  { label: "Timetable", icon: "time-outline", tintBg: "#EFF8FF", tintFg: "#1570EF", route: "/timetable" },
+  {
+    label: "Timetable",
+    icon: "time-outline",
+    tintBg: "#EFF8FF",
+    tintFg: "#1570EF",
+    route: "/timetable",
+  },
   { label: "Fees", icon: "card-outline", tintBg: "#FEF3F2", tintFg: "#D92D20", route: "/fees" },
-  { label: "Results", icon: "trophy-outline", tintBg: "#FFFAEB", tintFg: "#B54708", route: "/performance" },
-  { label: "Support", icon: "help-buoy-outline", tintBg: "#F1F5F9", tintFg: "#334155", route: "/support" },
+  {
+    label: "Results",
+    icon: "trophy-outline",
+    tintBg: "#FFFAEB",
+    tintFg: "#B54708",
+    route: "/performance",
+  },
+  {
+    label: "Support",
+    icon: "help-buoy-outline",
+    tintBg: "#F1F5F9",
+    tintFg: "#334155",
+    route: "/support",
+  },
 ];
 
 function getTimeGreeting(): { text: string; icon: IconName } {
@@ -201,9 +243,7 @@ export default function HomeScreen() {
             <Ionicons name="notifications-outline" size={20} color={colors.navy} />
             {unreadCount > 0 ? (
               <View style={styles.unreadBadge}>
-                <Text style={styles.unreadBadgeText}>
-                  {unreadCount > 9 ? "9+" : unreadCount}
-                </Text>
+                <Text style={styles.unreadBadgeText}>{unreadCount > 9 ? "9+" : unreadCount}</Text>
               </View>
             ) : null}
           </AnimatedPressable>
@@ -354,7 +394,10 @@ export default function HomeScreen() {
                     <View
                       style={[
                         styles.metricAccentFill,
-                        { width: data.metrics.pendingTasks > 0 ? "55%" : "100%", backgroundColor: colors.warning },
+                        {
+                          width: data.metrics.pendingTasks > 0 ? "55%" : "100%",
+                          backgroundColor: colors.warning,
+                        },
                       ]}
                     />
                   </View>
@@ -377,7 +420,10 @@ export default function HomeScreen() {
                     <View
                       style={[
                         styles.metricAccentFill,
-                        { width: data.metrics.dueTests > 0 ? "48%" : "100%", backgroundColor: colors.success },
+                        {
+                          width: data.metrics.dueTests > 0 ? "48%" : "100%",
+                          backgroundColor: colors.success,
+                        },
                       ]}
                     />
                   </View>
@@ -393,10 +439,7 @@ export default function HomeScreen() {
               </View>
               <View style={styles.quickCard}>
                 {[QUICK_ROW_1, QUICK_ROW_2].map((row, rowIdx) => (
-                  <View
-                    key={rowIdx}
-                    style={[styles.quickRow, rowIdx > 0 && styles.quickRowSpacer]}
-                  >
+                  <View key={rowIdx} style={[styles.quickRow, rowIdx > 0 && styles.quickRowSpacer]}>
                     {row.map((item) => (
                       <AnimatedPressable
                         key={item.label}

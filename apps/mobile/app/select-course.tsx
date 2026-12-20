@@ -86,10 +86,7 @@ export default function SelectCourseScreen() {
           <View style={{ gap: spacing.lg }}>
             {data.map((item, idx) => (
               <FadeSlideIn key={item.enrollmentId} delay={idx * 60}>
-                <AnimatedPressable
-                  onPress={() => handleSelect(item.courseId)}
-                  style={styles.card}
-                >
+                <AnimatedPressable onPress={() => handleSelect(item.courseId)} style={styles.card}>
                   {item.thumbnailUrl ? (
                     <Image
                       source={{ uri: item.thumbnailUrl }}

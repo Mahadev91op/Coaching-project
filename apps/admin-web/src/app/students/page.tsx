@@ -235,17 +235,20 @@ export default function AdminStudentsPage() {
   const updateStudentMut = useMutation({
     mutationFn: async () => {
       if (!editStudent) return { emailSent: false };
-      const res = await adminApi<{ emailSent?: boolean }>(`/api/v1/admin/students/${editStudent.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          fullName: editName.trim() || undefined,
-          phone: editPhone.trim() || undefined,
-          gender: editGender,
-          status: editStatus,
-          activeDate: editActiveDate || undefined,
-          notifyStudent: true,
-        }),
-      });
+      const res = await adminApi<{ emailSent?: boolean }>(
+        `/api/v1/admin/students/${editStudent.id}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            fullName: editName.trim() || undefined,
+            phone: editPhone.trim() || undefined,
+            gender: editGender,
+            status: editStatus,
+            activeDate: editActiveDate || undefined,
+            notifyStudent: true,
+          }),
+        },
+      );
       if (enrollCourseId) {
         await adminApi("/api/v1/admin/enrollments", {
           method: "POST",
@@ -395,7 +398,9 @@ export default function AdminStudentsPage() {
             onClick={() => void refreshAll()}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${overviewFetching || dashFetching ? "animate-spin" : ""}`} />
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${overviewFetching || dashFetching ? "animate-spin" : ""}`}
+            />
             Sync Live DB
           </button>
         </div>
@@ -420,7 +425,9 @@ export default function AdminStudentsPage() {
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${card.accent}`}>
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-xl ${card.accent}`}
+                  >
                     <Icon className="h-4.5 w-4.5" />
                   </span>
                   <span className="text-xl font-bold text-slate-900">{card.value}</span>
@@ -543,7 +550,7 @@ export default function AdminStudentsPage() {
         </section>
 
         {/* 3. Add Student Form */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+        <section id="add-student" className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="mb-3 flex items-center gap-2">
             <UserPlus className="h-4.5 w-4.5 text-[#2563EB]" />
             <h2 className="text-sm font-bold text-slate-900">Add New Student</h2>
@@ -568,7 +575,9 @@ export default function AdminStudentsPage() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">Phone Number</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
+                Phone Number
+              </label>
               <input
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
@@ -619,9 +628,7 @@ export default function AdminStudentsPage() {
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-600">
-                Active Date
-              </label>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">Active Date</label>
               <input
                 type="date"
                 value={activeDate}
@@ -776,9 +783,7 @@ export default function AdminStudentsPage() {
                       <div className="relative inline-block">
                         <button
                           type="button"
-                          onClick={() =>
-                            setStatusMenuId((cur) => (cur === s.id ? null : s.id))
-                          }
+                          onClick={() => setStatusMenuId((cur) => (cur === s.id ? null : s.id))}
                           title="Click to change status"
                           className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase transition-all hover:opacity-85 active:scale-95 ${
                             STATUS_BADGE[s.status] ?? STATUS_BADGE.inactive
@@ -1091,9 +1096,7 @@ export default function AdminStudentsPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">
-                  Message *
-                </label>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">Message *</label>
                 <textarea
                   value={mailBody}
                   onChange={(e) => setMailBody(e.target.value)}

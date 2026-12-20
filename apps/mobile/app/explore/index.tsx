@@ -144,7 +144,13 @@ export default function ExploreCoursesScreen() {
                 ...cardShadow,
               }}
             >
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                }}
+              >
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                   <Ionicons name="lock-closed-outline" size={18} color="#FDE68A" />
                   <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "800" }}>
@@ -227,12 +233,7 @@ export default function ExploreCoursesScreen() {
                 onPress={() => setSelectedCategory(cat)}
                 style={[styles.catPill, selectedCategory === cat && styles.catPillActive]}
               >
-                <Text
-                  style={[
-                    styles.catText,
-                    selectedCategory === cat && styles.catTextActive,
-                  ]}
-                >
+                <Text style={[styles.catText, selectedCategory === cat && styles.catTextActive]}>
                   {cat}
                 </Text>
               </AnimatedPressable>

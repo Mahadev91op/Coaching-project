@@ -11,6 +11,7 @@
 ## Security & Content Protection Limitations (IMPORTANT)
 
 **YouTube Unlisted links do NOT provide complete content protection or DRM:**
+
 - Anyone who obtains the URL can share or watch it outside the DevSamp platform.
 - Browser extensions and screen recorders can download or capture playback.
 - Unlisted links cannot be cryptographically bound to a single enrolled student session.

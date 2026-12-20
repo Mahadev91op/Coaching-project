@@ -1,6 +1,7 @@
 # 20 — Code Review Rules
 
 Review every change against:
+
 1. **Tenant isolation:** Can any path read/write another institute's data?
 2. **Authorization:** Are RBAC and ownership checks enforced server-side?
 3. **Validation:** Are all external inputs validated with Zod?

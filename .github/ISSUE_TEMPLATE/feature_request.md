@@ -10,9 +10,11 @@ labels: enhancement
 ## Proposed Solution
 
 ## Multi-Tenancy Considerations
+
 How does this feature scope data to `tenantId`?
 
 ## Affected Applications / Packages
 
 ## Acceptance Criteria
+
 - [ ]

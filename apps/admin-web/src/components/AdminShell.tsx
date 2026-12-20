@@ -104,8 +104,7 @@ export function AdminShell({
     if (!q) return [];
     return ADMIN_MODULES.filter(
       (m) =>
-        m.title.toLowerCase().includes(q) ||
-        m.features.some((f) => f.toLowerCase().includes(q)),
+        m.title.toLowerCase().includes(q) || m.features.some((f) => f.toLowerCase().includes(q)),
     ).slice(0, 8);
   }, [moduleFilter]);
 

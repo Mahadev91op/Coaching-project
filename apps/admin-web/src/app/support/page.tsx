@@ -59,7 +59,10 @@ export default function AdminSupportPage() {
             Academic Doubts ({data?.doubts.length ?? 0})
           </h2>
           {(data?.doubts ?? []).map((d) => (
-            <div key={d.id} className="space-y-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+            <div
+              key={d.id}
+              className="space-y-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
+            >
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold text-[#2563EB]">
                   {d.courseName} · {d.chapterName}

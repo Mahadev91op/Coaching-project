@@ -51,9 +51,7 @@ export default function WebFeesPage() {
           {payMutation.isError && (
             <QueryError
               message={
-                payMutation.error instanceof Error
-                  ? payMutation.error.message
-                  : "Payment failed."
+                payMutation.error instanceof Error ? payMutation.error.message : "Payment failed."
               }
             />
           )}

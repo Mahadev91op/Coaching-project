@@ -4,14 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowRight,
-  Clock,
-  CreditCard,
-  KeyRound,
-  MessageSquare,
-  Users,
-} from "lucide-react";
+import { ArrowRight, Clock, CreditCard, KeyRound, MessageSquare, Users } from "lucide-react";
 import { AdminShell } from "@/components/AdminShell";
 import { adminApi, type AdminOverviewPayload } from "@/lib/api";
 
@@ -38,9 +31,11 @@ export default function AdminOverviewPage() {
             <Users className="h-4 w-4 text-[#2563EB]" />
           </div>
           <p className="mt-2 text-2xl font-bold text-slate-900">
-            {isLoading ? "—" : data?.kpis.studentsCount ?? 0}
+            {isLoading ? "—" : (data?.kpis.studentsCount ?? 0)}
           </p>
-          <p className="mt-1 text-xs font-medium text-[#2563EB]">Manage accounts &amp; passwords →</p>
+          <p className="mt-1 text-xs font-medium text-[#2563EB]">
+            Manage accounts &amp; passwords →
+          </p>
         </Link>
 
         <Link

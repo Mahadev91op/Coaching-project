@@ -10,6 +10,7 @@
 ## Security & Content Protection Limitations (IMPORTANT)
 
 **External Google Drive links do NOT provide complete content protection:**
+
 - Access depends entirely on the institute's Google Drive sharing permissions.
 - "Anyone with the link" URLs can be forwarded, downloaded, printed, and redistributed freely.
 - Removing a student from a batch does **not** stop them from reusing a previously copied Drive link.

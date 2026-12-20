@@ -4,6 +4,7 @@ import { z } from "zod";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { createDbClient, schema, type DatabaseClient } from "@devsamp/database";
 import { sendEmailOtpMail } from "./email-otp.service.js";
+import { verifyMagicLoginToken } from "./magic-link.service.js";
 
 /**
  * Student Portal API module (demo multi-tenant foundation backed by live Neon PostgreSQL).
@@ -35,8 +36,7 @@ async function resolveDemoActor(
     .where(eq(schema.tenants.joinCode, joinCode))
     .limit(1);
 
-  const fallbackTenant =
-    tenant ?? (await db.select().from(schema.tenants).limit(1))[0];
+  const fallbackTenant = tenant ?? (await db.select().from(schema.tenants).limit(1))[0];
 
   if (!fallbackTenant) {
     throw new Error("No tenant found in database. Run the seed script first.");
@@ -49,10 +49,7 @@ async function resolveDemoActor(
       .select()
       .from(schema.users)
       .where(
-        and(
-          eq(schema.users.id, requestedUserId),
-          eq(schema.users.tenantId, fallbackTenant.id),
-        ),
+        and(eq(schema.users.id, requestedUserId), eq(schema.users.tenantId, fallbackTenant.id)),
       )
       .limit(1);
     if (matched) {
@@ -63,12 +60,7 @@ async function resolveDemoActor(
   const [student] = await db
     .select()
     .from(schema.users)
-    .where(
-      and(
-        eq(schema.users.tenantId, fallbackTenant.id),
-        eq(schema.users.role, "student"),
-      ),
-    )
+    .where(and(eq(schema.users.tenantId, fallbackTenant.id), eq(schema.users.role, "student")))
     .limit(1);
 
   if (!student) {
@@ -233,7 +225,10 @@ export function createStudentPortalRoutes(): Hono {
 
     if (!parsed.success) {
       return c.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid purchase request." } },
+        {
+          success: false,
+          error: { code: "VALIDATION_ERROR", message: "Invalid purchase request." },
+        },
         400,
       );
     }
@@ -309,7 +304,10 @@ export function createStudentPortalRoutes(): Hono {
 
     if (!parsed.success) {
       return c.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "Enter a valid email address." } },
+        {
+          success: false,
+          error: { code: "VALIDATION_ERROR", message: "Enter a valid email address." },
+        },
         400,
       );
     }
@@ -362,10 +360,7 @@ export function createStudentPortalRoutes(): Hono {
       await sendEmailOtpMail({ to: parsed.data.email, otpCode, purpose, expiresAtIst });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to send OTP email.";
-      return c.json(
-        { success: false, error: { code: "EMAIL_SEND_FAILED", message: msg } },
-        502,
-      );
+      return c.json({ success: false, error: { code: "EMAIL_SEND_FAILED", message: msg } }, 502);
     }
 
     return c.json({
@@ -383,13 +378,19 @@ export function createStudentPortalRoutes(): Hono {
     const parsed = z
       .object({
         email: z.string().trim().toLowerCase().email(),
-        otpCode: z.string().trim().regex(/^\d{6}$/),
+        otpCode: z
+          .string()
+          .trim()
+          .regex(/^\d{6}$/),
       })
       .safeParse(await c.req.json().catch(() => ({})));
 
     if (!parsed.success) {
       return c.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "Enter a valid 6-digit OTP." } },
+        {
+          success: false,
+          error: { code: "VALIDATION_ERROR", message: "Enter a valid 6-digit OTP." },
+        },
         400,
       );
     }
@@ -413,7 +414,10 @@ export function createStudentPortalRoutes(): Hono {
       return c.json(
         {
           success: false,
-          error: { code: "INVALID_OTP", message: "Invalid or expired OTP. Please check your inbox." },
+          error: {
+            code: "INVALID_OTP",
+            message: "Invalid or expired OTP. Please check your inbox.",
+          },
         },
         400,
       );
@@ -534,7 +538,11 @@ export function createStudentPortalRoutes(): Hono {
     }
 
     const db = getDb();
-    const { tenant } = await resolveDemoActor(db, c.req.header("x-tenant-code"), c.req.header("x-user-id"));
+    const { tenant } = await resolveDemoActor(
+      db,
+      c.req.header("x-tenant-code"),
+      c.req.header("x-user-id"),
+    );
     const digits = (parsed.data.phone ?? "").replace(/\D/g, "").slice(-10);
 
     // Enforce duplicate prevention on both email and phone
@@ -607,6 +615,88 @@ export function createStudentPortalRoutes(): Hono {
       });
 
     return c.json({ success: true, data: created }, 201);
+  });
+
+  // 1-Click Magic Auto-Login (used by welcome email link on web & mobile app)
+  router.post("/auth/magic-login", async (c) => {
+    const parsed = z
+      .object({ token: z.string().trim().min(10) })
+      .safeParse(await c.req.json().catch(() => ({})));
+
+    if (!parsed.success) {
+      return c.json(
+        { success: false, error: { code: "INVALID_TOKEN", message: "Invalid auto-login link." } },
+        400,
+      );
+    }
+
+    const payload = verifyMagicLoginToken(parsed.data.token);
+    if (!payload) {
+      return c.json(
+        {
+          success: false,
+          error: {
+            code: "EXPIRED_TOKEN",
+            message: "This auto-login link has expired or is invalid.",
+          },
+        },
+        401,
+      );
+    }
+
+    const db = getDb();
+    const { tenant } = await resolveDemoActor(db, payload.tenantCode, payload.userId);
+    const [student] = await db
+      .select({
+        id: schema.users.id,
+        fullName: schema.users.fullName,
+        email: schema.users.email,
+        phone: schema.users.phone,
+        rollNumber: schema.users.rollNumber,
+        status: schema.users.status,
+      })
+      .from(schema.users)
+      .where(and(eq(schema.users.id, payload.userId), eq(schema.users.tenantId, tenant.id)))
+      .limit(1);
+
+    if (!student) {
+      return c.json(
+        { success: false, error: { code: "NOT_FOUND", message: "Student account not found." } },
+        404,
+      );
+    }
+
+    const studentEnrollments = await db
+      .select({ courseId: schema.enrollments.courseId })
+      .from(schema.enrollments)
+      .where(
+        and(
+          eq(schema.enrollments.tenantId, tenant.id),
+          eq(schema.enrollments.studentId, student.id),
+        ),
+      );
+
+    await db
+      .update(schema.users)
+      .set({ lastLoginAt: new Date(), updatedAt: new Date() })
+      .where(eq(schema.users.id, student.id));
+
+    await db.insert(schema.loginLogs).values({
+      tenantId: tenant.id,
+      userId: student.id,
+      fullName: student.fullName,
+      contact: student.email,
+      method: "magic_link",
+    });
+
+    return c.json({
+      success: true,
+      data: {
+        user: student,
+        enrolledCoursesCount: studentEnrollments.length,
+        defaultCourseId: studentEnrollments[0]?.courseId ?? null,
+      },
+    });
   });
 
   // Join institute by code (verified against DB)
@@ -735,9 +825,7 @@ export function createStudentPortalRoutes(): Hono {
           .limit(5)
       : [];
 
-    const scopedLive = activeCourse
-      ? liveRows.filter((l) => l.courseId === activeCourse.id)
-      : [];
+    const scopedLive = activeCourse ? liveRows.filter((l) => l.courseId === activeCourse.id) : [];
     const scopedAssignments = activeCourse
       ? assignmentRows.filter((a) => a.courseId === activeCourse.id)
       : [];
@@ -789,8 +877,7 @@ export function createStudentPortalRoutes(): Hono {
           avgTestScore,
         },
         latestLessons,
-        featuredLiveClass:
-          scopedLive.find((l) => l.status === "live") ?? scopedLive[0] ?? null,
+        featuredLiveClass: scopedLive.find((l) => l.status === "live") ?? scopedLive[0] ?? null,
         continueCourses: activeCourse ? [activeCourse] : [],
         todaySchedule: scheduleRows,
         pendingAssignments: scopedAssignments.filter((a) => a.status === "pending"),
@@ -842,16 +929,10 @@ export function createStudentPortalRoutes(): Hono {
         .select()
         .from(schema.lessons)
         .where(
-          and(
-            eq(schema.lessons.courseId, targetCourseId),
-            eq(schema.lessons.tenantId, tenant.id),
-          ),
+          and(eq(schema.lessons.courseId, targetCourseId), eq(schema.lessons.tenantId, tenant.id)),
         )
         .orderBy(asc(schema.lessons.sortOrder)),
-      db
-        .select()
-        .from(schema.studyMaterials)
-        .where(eq(schema.studyMaterials.tenantId, tenant.id)),
+      db.select().from(schema.studyMaterials).where(eq(schema.studyMaterials.tenantId, tenant.id)),
       db
         .select()
         .from(schema.assignments)
@@ -864,12 +945,7 @@ export function createStudentPortalRoutes(): Hono {
       db
         .select()
         .from(schema.doubts)
-        .where(
-          and(
-            eq(schema.doubts.tenantId, tenant.id),
-            eq(schema.doubts.studentId, student.id),
-          ),
-        )
+        .where(and(eq(schema.doubts.tenantId, tenant.id), eq(schema.doubts.studentId, student.id)))
         .orderBy(desc(schema.doubts.createdAt)),
     ]);
 
@@ -1157,7 +1233,9 @@ export function createStudentPortalRoutes(): Hono {
       const [course] = await db
         .select({ title: schema.courses.title, category: schema.courses.category })
         .from(schema.courses)
-        .where(and(eq(schema.courses.id, requestedCourseId), eq(schema.courses.tenantId, tenant.id)))
+        .where(
+          and(eq(schema.courses.id, requestedCourseId), eq(schema.courses.tenantId, tenant.id)),
+        )
         .limit(1);
       if (course) {
         const matched = rows.filter(
@@ -1184,7 +1262,10 @@ export function createStudentPortalRoutes(): Hono {
       .limit(1);
 
     if (!test) {
-      return c.json({ success: false, error: { code: "NOT_FOUND", message: "Test not found." } }, 404);
+      return c.json(
+        { success: false, error: { code: "NOT_FOUND", message: "Test not found." } },
+        404,
+      );
     }
 
     const questions = await db
@@ -1202,7 +1283,10 @@ export function createStudentPortalRoutes(): Hono {
       .safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) {
       return c.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid answers payload." } },
+        {
+          success: false,
+          error: { code: "VALIDATION_ERROR", message: "Invalid answers payload." },
+        },
         400,
       );
     }
@@ -1312,7 +1396,10 @@ export function createStudentPortalRoutes(): Hono {
       .select()
       .from(schema.feeInvoices)
       .where(
-        and(eq(schema.feeInvoices.tenantId, tenant.id), eq(schema.feeInvoices.studentId, student.id)),
+        and(
+          eq(schema.feeInvoices.tenantId, tenant.id),
+          eq(schema.feeInvoices.studentId, student.id),
+        ),
       );
     const pendingAmount = rows
       .filter((r) => r.status === "pending")
@@ -1320,7 +1407,10 @@ export function createStudentPortalRoutes(): Hono {
     const paidAmount = rows
       .filter((r) => r.status === "paid")
       .reduce((sum, r) => sum + r.amountInr, 0);
-    return c.json({ success: true, data: { summary: { pendingAmount, paidAmount }, invoices: rows } });
+    return c.json({
+      success: true,
+      data: { summary: { pendingAmount, paidAmount }, invoices: rows },
+    });
   });
 
   router.post("/student/fees/:id/pay", async (c) => {
@@ -1440,7 +1530,9 @@ export function createStudentPortalRoutes(): Hono {
     const { tenant } = await resolveDemoActor(db, c.req.header("x-tenant-code"));
     await db
       .delete(schema.notifications)
-      .where(and(eq(schema.notifications.tenantId, tenant.id), eq(schema.notifications.isRead, true)));
+      .where(
+        and(eq(schema.notifications.tenantId, tenant.id), eq(schema.notifications.isRead, true)),
+      );
     return c.json({ success: true, data: { cleared: true } });
   });
 
@@ -1524,8 +1616,7 @@ export function createStudentPortalRoutes(): Hono {
         const targetDigits = updateData.phone.replace(/\D/g, "").slice(-10);
         const conflict = tenantUsers.find(
           (u) =>
-            u.id !== student.id &&
-            (u.phone ?? "").replace(/\D/g, "").slice(-10) === targetDigits,
+            u.id !== student.id && (u.phone ?? "").replace(/\D/g, "").slice(-10) === targetDigits,
         );
         if (conflict) {
           return c.json(
@@ -1576,7 +1667,10 @@ export function createStudentPortalRoutes(): Hono {
       .safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) {
       return c.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "Fill subject and message." } },
+        {
+          success: false,
+          error: { code: "VALIDATION_ERROR", message: "Fill subject and message." },
+        },
         400,
       );
     }

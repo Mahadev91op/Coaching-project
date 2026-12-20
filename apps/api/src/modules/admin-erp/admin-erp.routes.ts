@@ -7,6 +7,10 @@ import {
   isDeliverableStudentEmail,
   sendStudentNoticeMail,
 } from "../student-portal/email-otp.service.js";
+import {
+  createMagicLoginToken,
+  getStudentMagicLoginUrl,
+} from "../student-portal/magic-link.service.js";
 
 const STUDENT_STATUSES = [
   "active",
@@ -25,6 +29,8 @@ async function trySendStudentEmail(params: {
   subject: string;
   heading: string;
   body: string;
+  actionLabel?: string;
+  actionUrl?: string;
 }): Promise<boolean> {
   if (!isDeliverableStudentEmail(params.email)) return false;
   try {
@@ -34,6 +40,8 @@ async function trySendStudentEmail(params: {
       subject: params.subject,
       heading: params.heading,
       body: params.body,
+      actionLabel: params.actionLabel,
+      actionUrl: params.actionUrl,
     });
     return true;
   } catch (err) {
@@ -356,10 +364,7 @@ export function createAdminErpRoutes(): Hono {
     const status = (c.req.query("status") ?? "all").trim().toLowerCase();
     const courseId = (c.req.query("courseId") ?? "all").trim();
 
-    const conditions = [
-      eq(schema.users.tenantId, tenant.id),
-      eq(schema.users.role, "student"),
-    ];
+    const conditions = [eq(schema.users.tenantId, tenant.id), eq(schema.users.role, "student")];
 
     if (status !== "all") {
       conditions.push(eq(schema.users.status, status));
@@ -500,7 +505,10 @@ export function createAdminErpRoutes(): Hono {
 
     if (!parsed.success) {
       return c.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid student details." } },
+        {
+          success: false,
+          error: { code: "VALIDATION_ERROR", message: "Invalid student details." },
+        },
         400,
       );
     }
@@ -526,12 +534,19 @@ export function createAdminErpRoutes(): Hono {
 
     let emailSent = false;
     if (created && parsed.data.sendWelcomeEmail !== false) {
+      const magicToken = createMagicLoginToken(created.id, tenant.joinCode);
+      const magicUrl = getStudentMagicLoginUrl(magicToken);
+      const passwordLine = parsed.data.password
+        ? `\nPassword: ${parsed.data.password}`
+        : "\nSign in via the 1-click button below (no OTP or password needed).";
       emailSent = await trySendStudentEmail({
         email: created.email,
         studentName: created.fullName,
-        subject: `Welcome to ${tenant.name} — Admission Confirmed`,
+        subject: `Welcome to ${tenant.name} — Your Login & Auto-Sign-In Link`,
         heading: "Your Student Account is Ready",
-        body: `Your student profile (Roll No: ${created.rollNumber ?? "Assigned"}, Batch: ${created.batchName ?? "General"}) has been created with status "${created.status.toUpperCase()}". You can now sign in to the DevSamp Student Portal.`,
+        body: `Your student profile (Student ID: ${created.rollNumber ?? "Assigned"}) is ready.\nEmail: ${created.email}${passwordLine}\n\nClick the button below to automatically open your DevSamp App or Website without entering any OTP or password:`,
+        actionLabel: "Auto-Login to App / Website",
+        actionUrl: magicUrl,
       });
     }
 
@@ -584,7 +599,10 @@ export function createAdminErpRoutes(): Hono {
       .returning();
 
     if (!updated) {
-      return c.json({ success: false, error: { code: "NOT_FOUND", message: "Student not found." } }, 404);
+      return c.json(
+        { success: false, error: { code: "NOT_FOUND", message: "Student not found." } },
+        404,
+      );
     }
 
     let emailSent = false;
@@ -672,7 +690,10 @@ export function createAdminErpRoutes(): Hono {
       });
 
     if (!updated) {
-      return c.json({ success: false, error: { code: "NOT_FOUND", message: "Student not found." } }, 404);
+      return c.json(
+        { success: false, error: { code: "NOT_FOUND", message: "Student not found." } },
+        404,
+      );
     }
 
     let emailSent = false;
@@ -701,7 +722,10 @@ export function createAdminErpRoutes(): Hono {
 
     if (!parsed.success) {
       return c.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "Subject and message are required." } },
+        {
+          success: false,
+          error: { code: "VALIDATION_ERROR", message: "Subject and message are required." },
+        },
         400,
       );
     }
@@ -718,7 +742,10 @@ export function createAdminErpRoutes(): Hono {
       .limit(1);
 
     if (!student) {
-      return c.json({ success: false, error: { code: "NOT_FOUND", message: "Student not found." } }, 404);
+      return c.json(
+        { success: false, error: { code: "NOT_FOUND", message: "Student not found." } },
+        404,
+      );
     }
 
     await db.insert(schema.notifications).values({
@@ -756,7 +783,10 @@ export function createAdminErpRoutes(): Hono {
 
     if (!parsed.success) {
       return c.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "Select student and course." } },
+        {
+          success: false,
+          error: { code: "VALIDATION_ERROR", message: "Select student and course." },
+        },
         400,
       );
     }
@@ -765,7 +795,9 @@ export function createAdminErpRoutes(): Hono {
     const [course] = await db
       .select()
       .from(schema.courses)
-      .where(and(eq(schema.courses.id, parsed.data.courseId), eq(schema.courses.tenantId, tenant.id)))
+      .where(
+        and(eq(schema.courses.id, parsed.data.courseId), eq(schema.courses.tenantId, tenant.id)),
+      )
       .limit(1);
 
     const [student] = await db
@@ -798,8 +830,7 @@ export function createAdminErpRoutes(): Hono {
     }
 
     const assignmentType = parsed.data.assignmentType ?? "free";
-    const amountInr =
-      assignmentType === "free" ? 0 : (parsed.data.amountInr ?? course.priceInr);
+    const amountInr = assignmentType === "free" ? 0 : (parsed.data.amountInr ?? course.priceInr);
     const startDate = parsed.data.startDate || new Date().toISOString().slice(0, 10);
     const defaultEnd = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const endDate = parsed.data.endDate || defaultEnd;
@@ -872,16 +903,17 @@ export function createAdminErpRoutes(): Hono {
         endDate: z.string().trim().max(30).optional(),
         progressPercent: z.number().int().min(0).max(100).optional(),
         accessEnabled: z.boolean().optional(),
-        status: z
-          .enum(["active", "completed", "cancelled", "expired", "suspended"])
-          .optional(),
+        status: z.enum(["active", "completed", "cancelled", "expired", "suspended"]).optional(),
         note: z.string().trim().max(300).optional(),
       })
       .safeParse(await c.req.json().catch(() => ({})));
 
     if (!parsed.success) {
       return c.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid enrollment update." } },
+        {
+          success: false,
+          error: { code: "VALIDATION_ERROR", message: "Invalid enrollment update." },
+        },
         400,
       );
     }
@@ -938,8 +970,7 @@ export function createAdminErpRoutes(): Hono {
       historyNote = `Moved to "${targetCourse?.title ?? d.newCourseId}"${d.note ? ` · ${d.note}` : ""}`;
     } else if (action === "renew") {
       const nextEnd =
-        d.endDate ||
-        new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+        d.endDate || new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
       updates.endDate = nextEnd;
       updates.status = "active";
       updates.accessEnabled = true;
@@ -988,7 +1019,10 @@ export function createAdminErpRoutes(): Hono {
       .limit(1);
 
     let emailSent = false;
-    if (student && ["upgrade", "transfer", "change", "renew", "cancel", "complete"].includes(action)) {
+    if (
+      student &&
+      ["upgrade", "transfer", "change", "renew", "cancel", "complete"].includes(action)
+    ) {
       emailSent = await trySendStudentEmail({
         email: student.email,
         studentName: student.fullName,
@@ -1033,7 +1067,8 @@ export function createAdminErpRoutes(): Hono {
         originalPriceInr: Math.round(parsed.data.priceInr * 1.4),
         thumbnailUrl: parsed.data.thumbnailUrl ?? null,
         description:
-          parsed.data.description ?? "Structured live & recorded coaching program with weekly tests.",
+          parsed.data.description ??
+          "Structured live & recorded coaching program with weekly tests.",
       })
       .returning();
 
@@ -1053,10 +1088,12 @@ export function createAdminErpRoutes(): Hono {
     const parsed = z
       .object({
         courseId: z.string().uuid(),
+        subjectName: z.string().trim().min(2).max(80).optional(),
         title: z.string().trim().min(2).max(160),
         chapterTitle: z.string().trim().min(2).max(120),
         durationMinutes: z.number().int().min(1).max(300).optional(),
         videoUrl: z.string().trim().url().optional(),
+        notesSummary: z.string().trim().max(400).optional(),
       })
       .safeParse(await c.req.json().catch(() => ({})));
 
@@ -1073,11 +1110,12 @@ export function createAdminErpRoutes(): Hono {
       .values({
         tenantId: tenant.id,
         courseId: parsed.data.courseId,
-        subjectName: "Core Curriculum",
+        subjectName: parsed.data.subjectName || "Core Curriculum",
         title: parsed.data.title,
         chapterTitle: parsed.data.chapterTitle,
         durationMinutes: parsed.data.durationMinutes ?? 30,
         videoUrl: parsed.data.videoUrl ?? "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        notesSummary: parsed.data.notesSummary ?? "",
       })
       .returning();
     return c.json({ success: true, data: created }, 201);
@@ -1106,7 +1144,10 @@ export function createAdminErpRoutes(): Hono {
 
     if (!parsed.success) {
       return c.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid invoice details." } },
+        {
+          success: false,
+          error: { code: "VALIDATION_ERROR", message: "Invalid invoice details." },
+        },
         400,
       );
     }
@@ -1176,7 +1217,10 @@ export function createAdminErpRoutes(): Hono {
 
     if (!parsed.success) {
       return c.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid live class details." } },
+        {
+          success: false,
+          error: { code: "VALIDATION_ERROR", message: "Invalid live class details." },
+        },
         400,
       );
     }
@@ -1221,7 +1265,10 @@ export function createAdminErpRoutes(): Hono {
       .object({ status: z.enum(["live", "upcoming", "recorded"]) })
       .safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) {
-      return c.json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid status." } }, 400);
+      return c.json(
+        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid status." } },
+        400,
+      );
     }
     const { db, tenant } = await resolveTenant(c.req.header("x-tenant-code"));
     const [updated] = await db
@@ -1245,27 +1292,61 @@ export function createAdminErpRoutes(): Hono {
   router.post("/materials", async (c) => {
     const parsed = z
       .object({
+        courseId: z.string().uuid().optional().or(z.literal("")),
         title: z.string().trim().min(3).max(160),
         subjectName: z.string().trim().min(2).max(80),
+        chapterTitle: z.string().trim().max(120).optional(),
         externalUrl: z.string().trim().url().optional(),
         fileSizeLabel: z.string().trim().max(30).optional(),
+        allowDownload: z.boolean().optional(),
+        blockScreenshots: z.boolean().optional(),
       })
       .safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) {
-      return c.json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid material." } }, 400);
+      return c.json(
+        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid material." } },
+        400,
+      );
     }
     const { db, tenant } = await resolveTenant(c.req.header("x-tenant-code"));
     const [created] = await db
       .insert(schema.studyMaterials)
       .values({
         tenantId: tenant.id,
+        courseId: parsed.data.courseId || null,
         title: parsed.data.title,
         subjectName: parsed.data.subjectName,
+        chapterTitle: parsed.data.chapterTitle?.trim() || null,
         externalUrl: parsed.data.externalUrl ?? "https://drive.google.com/",
         fileSizeLabel: parsed.data.fileSizeLabel ?? "2.4 MB PDF",
+        allowDownload: parsed.data.allowDownload ?? true,
+        blockScreenshots: parsed.data.blockScreenshots ?? false,
       })
       .returning();
     return c.json({ success: true, data: created }, 201);
+  });
+
+  router.patch("/materials/:id", async (c) => {
+    const id = c.req.param("id");
+    const parsed = z
+      .object({
+        allowDownload: z.boolean().optional(),
+        blockScreenshots: z.boolean().optional(),
+      })
+      .safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) {
+      return c.json(
+        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid update." } },
+        400,
+      );
+    }
+    const { db, tenant } = await resolveTenant(c.req.header("x-tenant-code"));
+    const [updated] = await db
+      .update(schema.studyMaterials)
+      .set(parsed.data)
+      .where(and(eq(schema.studyMaterials.id, id), eq(schema.studyMaterials.tenantId, tenant.id)))
+      .returning();
+    return c.json({ success: true, data: updated });
   });
 
   router.delete("/materials/:id", async (c) => {
@@ -1288,7 +1369,10 @@ export function createAdminErpRoutes(): Hono {
       })
       .safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) {
-      return c.json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid assignment." } }, 400);
+      return c.json(
+        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid assignment." } },
+        400,
+      );
     }
     const { db, tenant } = await resolveTenant(c.req.header("x-tenant-code"));
     let courseId = parsed.data.courseId;
@@ -1340,7 +1424,10 @@ export function createAdminErpRoutes(): Hono {
       })
       .safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) {
-      return c.json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid test." } }, 400);
+      return c.json(
+        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid test." } },
+        400,
+      );
     }
     const { db, tenant } = await resolveTenant(c.req.header("x-tenant-code"));
     const [created] = await db
@@ -1373,7 +1460,10 @@ export function createAdminErpRoutes(): Hono {
       .object({ teacherReply: z.string().trim().min(2).max(1000) })
       .safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) {
-      return c.json({ success: false, error: { code: "VALIDATION_ERROR", message: "Enter an answer." } }, 400);
+      return c.json(
+        { success: false, error: { code: "VALIDATION_ERROR", message: "Enter an answer." } },
+        400,
+      );
     }
     const { db, tenant } = await resolveTenant(c.req.header("x-tenant-code"));
     const [updated] = await db
@@ -1390,7 +1480,10 @@ export function createAdminErpRoutes(): Hono {
       .object({ reply: z.string().trim().min(2).max(1000) })
       .safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) {
-      return c.json({ success: false, error: { code: "VALIDATION_ERROR", message: "Enter a reply." } }, 400);
+      return c.json(
+        { success: false, error: { code: "VALIDATION_ERROR", message: "Enter a reply." } },
+        400,
+      );
     }
     const { db, tenant } = await resolveTenant(c.req.header("x-tenant-code"));
     const [updated] = await db
@@ -1519,7 +1612,11 @@ export function createAdminErpRoutes(): Hono {
       .offset(offset);
 
     const courses = await db
-      .select({ id: schema.courses.id, title: schema.courses.title, priceInr: schema.courses.priceInr })
+      .select({
+        id: schema.courses.id,
+        title: schema.courses.title,
+        priceInr: schema.courses.priceInr,
+      })
       .from(schema.courses)
       .where(eq(schema.courses.tenantId, tenant.id));
 
@@ -1557,7 +1654,10 @@ export function createAdminErpRoutes(): Hono {
       })
       .safeParse(await c.req.json().catch(() => ({})));
 
-    if (!parsed.success || (!parsed.data.studentId && (!parsed.data.fullName || !parsed.data.mobileNumber))) {
+    if (
+      !parsed.success ||
+      (!parsed.data.studentId && (!parsed.data.fullName || !parsed.data.mobileNumber))
+    ) {
       return c.json(
         {
           success: false,
@@ -1618,11 +1718,16 @@ export function createAdminErpRoutes(): Hono {
     const resolvedName = studentUser?.fullName ?? d.fullName!;
     const resolvedMobile = studentUser?.phone ?? d.mobileNumber ?? "N/A";
     const resolvedEmail = studentUser?.email ?? d.email ?? "";
-    const resolvedGender = (studentUser?.gender as typeof STUDENT_GENDERS[number]) ?? d.gender ?? "unspecified";
+    const resolvedGender =
+      (studentUser?.gender as (typeof STUDENT_GENDERS)[number]) ?? d.gender ?? "unspecified";
 
     const [courseRow] = d.courseId
       ? await db
-          .select({ id: schema.courses.id, title: schema.courses.title, priceInr: schema.courses.priceInr })
+          .select({
+            id: schema.courses.id,
+            title: schema.courses.title,
+            priceInr: schema.courses.priceInr,
+          })
           .from(schema.courses)
           .where(and(eq(schema.courses.id, d.courseId), eq(schema.courses.tenantId, tenant.id)))
           .limit(1)
@@ -1675,7 +1780,9 @@ export function createAdminErpRoutes(): Hono {
         studentId: studentUser?.id ?? null,
         admissionNumber,
         uniqueStudentId,
-        admissionMode: d.admissionMode ?? ((d.paymentMethod ?? "").toLowerCase().includes("online") ? "online" : "offline"),
+        admissionMode:
+          d.admissionMode ??
+          ((d.paymentMethod ?? "").toLowerCase().includes("online") ? "online" : "offline"),
         admissionSource: d.admissionSource || d.paymentMethod || "Admission Desk",
         admissionDate: d.admissionDate || new Date().toISOString().slice(0, 10),
         admissionStatus: status,
@@ -1770,11 +1877,16 @@ export function createAdminErpRoutes(): Hono {
         rejectionReason: null,
         updatedAt: new Date(),
       })
-      .where(and(eq(schema.studentAdmissions.id, id), eq(schema.studentAdmissions.tenantId, tenant.id)))
+      .where(
+        and(eq(schema.studentAdmissions.id, id), eq(schema.studentAdmissions.tenantId, tenant.id)),
+      )
       .returning();
 
     if (!updated) {
-      return c.json({ success: false, error: { code: "NOT_FOUND", message: "Admission not found." } }, 404);
+      return c.json(
+        { success: false, error: { code: "NOT_FOUND", message: "Admission not found." } },
+        404,
+      );
     }
 
     if (updated.studentId) {
@@ -1801,7 +1913,10 @@ export function createAdminErpRoutes(): Hono {
       .object({ reason: z.string().trim().min(2).max(400).optional() })
       .safeParse(await c.req.json().catch(() => ({})));
 
-    const reason = parsed.success && parsed.data.reason ? parsed.data.reason : "Documents or criteria incomplete";
+    const reason =
+      parsed.success && parsed.data.reason
+        ? parsed.data.reason
+        : "Documents or criteria incomplete";
     const { db, tenant } = await resolveTenant(c.req.header("x-tenant-code"));
     const [updated] = await db
       .update(schema.studentAdmissions)
@@ -1810,11 +1925,16 @@ export function createAdminErpRoutes(): Hono {
         rejectionReason: reason,
         updatedAt: new Date(),
       })
-      .where(and(eq(schema.studentAdmissions.id, id), eq(schema.studentAdmissions.tenantId, tenant.id)))
+      .where(
+        and(eq(schema.studentAdmissions.id, id), eq(schema.studentAdmissions.tenantId, tenant.id)),
+      )
       .returning();
 
     if (!updated) {
-      return c.json({ success: false, error: { code: "NOT_FOUND", message: "Admission not found." } }, 404);
+      return c.json(
+        { success: false, error: { code: "NOT_FOUND", message: "Admission not found." } },
+        404,
+      );
     }
 
     if (updated.studentId) {
@@ -1847,18 +1967,26 @@ export function createAdminErpRoutes(): Hono {
       .safeParse(await c.req.json().catch(() => ({})));
 
     if (!parsed.success) {
-      return c.json({ success: false, error: { code: "VALIDATION_ERROR", message: "Invalid update." } }, 400);
+      return c.json(
+        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid update." } },
+        400,
+      );
     }
 
     const { db, tenant } = await resolveTenant(c.req.header("x-tenant-code"));
     const [existing] = await db
       .select()
       .from(schema.studentAdmissions)
-      .where(and(eq(schema.studentAdmissions.id, id), eq(schema.studentAdmissions.tenantId, tenant.id)))
+      .where(
+        and(eq(schema.studentAdmissions.id, id), eq(schema.studentAdmissions.tenantId, tenant.id)),
+      )
       .limit(1);
 
     if (!existing) {
-      return c.json({ success: false, error: { code: "NOT_FOUND", message: "Admission not found." } }, 404);
+      return c.json(
+        { success: false, error: { code: "NOT_FOUND", message: "Admission not found." } },
+        404,
+      );
     }
 
     const nextFeeStatus = parsed.data.feePaymentStatus ?? existing.feePaymentStatus;
@@ -1874,7 +2002,9 @@ export function createAdminErpRoutes(): Hono {
         receiptNumber: nextReceipt,
         updatedAt: new Date(),
       })
-      .where(and(eq(schema.studentAdmissions.id, id), eq(schema.studentAdmissions.tenantId, tenant.id)))
+      .where(
+        and(eq(schema.studentAdmissions.id, id), eq(schema.studentAdmissions.tenantId, tenant.id)),
+      )
       .returning();
 
     return c.json({ success: true, data: updated });
@@ -1892,7 +2022,10 @@ export function createAdminErpRoutes(): Hono {
       .limit(1);
 
     if (!studentRow) {
-      return c.json({ success: false, error: { code: "NOT_FOUND", message: "Student not found." } }, 404);
+      return c.json(
+        { success: false, error: { code: "NOT_FOUND", message: "Student not found." } },
+        404,
+      );
     }
 
     const { passwordHash: _pw, ...student } = studentRow;
@@ -1923,10 +2056,7 @@ export function createAdminErpRoutes(): Hono {
           .select()
           .from(schema.enrollments)
           .where(
-            and(
-              eq(schema.enrollments.tenantId, tenant.id),
-              eq(schema.enrollments.studentId, id),
-            ),
+            and(eq(schema.enrollments.tenantId, tenant.id), eq(schema.enrollments.studentId, id)),
           ),
         db
           .select({
@@ -1941,10 +2071,7 @@ export function createAdminErpRoutes(): Hono {
           .select()
           .from(schema.feeInvoices)
           .where(
-            and(
-              eq(schema.feeInvoices.tenantId, tenant.id),
-              eq(schema.feeInvoices.studentId, id),
-            ),
+            and(eq(schema.feeInvoices.tenantId, tenant.id), eq(schema.feeInvoices.studentId, id)),
           ),
         db
           .select()
@@ -2093,7 +2220,10 @@ export function createAdminErpRoutes(): Hono {
       .returning({ id: schema.users.id, fullName: schema.users.fullName });
 
     if (!updatedUser) {
-      return c.json({ success: false, error: { code: "NOT_FOUND", message: "Student not found." } }, 404);
+      return c.json(
+        { success: false, error: { code: "NOT_FOUND", message: "Student not found." } },
+        404,
+      );
     }
 
     // 2. Sync linked admission record if present
@@ -2222,7 +2352,10 @@ export function createAdminErpRoutes(): Hono {
       .limit(1);
 
     if (!student) {
-      return c.json({ success: false, error: { code: "NOT_FOUND", message: "Student not found." } }, 404);
+      return c.json(
+        { success: false, error: { code: "NOT_FOUND", message: "Student not found." } },
+        404,
+      );
     }
 
     const [existingExt] = await db

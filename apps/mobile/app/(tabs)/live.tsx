@@ -32,7 +32,9 @@ export default function LiveScreen() {
     queryFn: () => apiRequest<LiveClassItem[]>("/api/v1/student/live-classes"),
   });
 
-  const filtered = (data ?? []).filter((item) => (filter === "all" ? true : item.status === filter));
+  const filtered = (data ?? []).filter((item) =>
+    filter === "all" ? true : item.status === filter,
+  );
 
   return (
     <SafeAreaView style={styles.root} edges={["top"]}>
@@ -88,7 +90,9 @@ export default function LiveScreen() {
                             : "neutral"
                       }
                       dot={
-                        item.status === "live" ? <PulseDot color={colors.error} size={7} /> : undefined
+                        item.status === "live" ? (
+                          <PulseDot color={colors.error} size={7} />
+                        ) : undefined
                       }
                     />
                     <Text style={styles.meta}>{item.scheduledLabel}</Text>
@@ -119,10 +123,7 @@ export default function LiveScreen() {
                       color={item.status === "recorded" ? colors.text : colors.onPrimary}
                     />
                     <Text
-                      style={[
-                        styles.btnText,
-                        item.status === "recorded" && { color: colors.text },
-                      ]}
+                      style={[styles.btnText, item.status === "recorded" && { color: colors.text }]}
                     >
                       {item.status === "recorded" ? "Watch recording" : "Join live class"}
                     </Text>
@@ -155,7 +156,12 @@ const styles = StyleSheet.create({
   tabActive: { backgroundColor: colors.navy, borderColor: colors.navy },
   tabText: { fontSize: 12.5, fontWeight: "600", color: colors.muted },
   tabTextActive: { color: colors.onPrimary },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  rowBetween: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+  },
   card: {
     backgroundColor: colors.surface,
     borderWidth: 1,

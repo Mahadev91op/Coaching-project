@@ -55,17 +55,17 @@ devsamp-coaching-platform/
 
 ## Root Scripts
 
-| Command | Description |
-| --- | --- |
-| `pnpm dev` | Start all apps in dev mode via Turborepo |
-| `pnpm build` | Build shared packages and apps |
-| `pnpm lint` | Run ESLint across workspaces |
-| `pnpm typecheck` | Run strict TypeScript checks across workspaces |
-| `pnpm test` | Run Vitest unit/smoke tests |
-| `pnpm test:e2e` | Run Playwright E2E test suites |
-| `pnpm format` | Format repository files with Prettier |
-| `pnpm format:check` | Verify Prettier formatting |
-| `pnpm clean` | Remove build outputs and caches |
+| Command             | Description                                    |
+| ------------------- | ---------------------------------------------- |
+| `pnpm dev`          | Start all apps in dev mode via Turborepo       |
+| `pnpm build`        | Build shared packages and apps                 |
+| `pnpm lint`         | Run ESLint across workspaces                   |
+| `pnpm typecheck`    | Run strict TypeScript checks across workspaces |
+| `pnpm test`         | Run Vitest unit/smoke tests                    |
+| `pnpm test:e2e`     | Run Playwright E2E test suites                 |
+| `pnpm format`       | Format repository files with Prettier          |
+| `pnpm format:check` | Verify Prettier formatting                     |
+| `pnpm clean`        | Remove build outputs and caches                |
 
 ## Documentation
 

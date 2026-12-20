@@ -13,7 +13,12 @@ interface ScreenHeaderProps {
   rightElement?: React.ReactNode;
 }
 
-export function ScreenHeader({ title, subtitle, showBack = true, rightElement }: ScreenHeaderProps) {
+export function ScreenHeader({
+  title,
+  subtitle,
+  showBack = true,
+  rightElement,
+}: ScreenHeaderProps) {
   const router = useRouter();
   return (
     <View style={styles.header}>

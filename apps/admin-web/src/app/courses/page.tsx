@@ -151,7 +151,8 @@ export default function AdminCoursesPage() {
               </span>
               <h3 className="mt-1.5 text-base font-bold text-slate-900">{c.title}</h3>
               <p className="text-xs text-slate-500">
-                {c.instructorName} · ₹{c.priceInr.toLocaleString("en-IN")} · {c.totalLessons} lessons
+                {c.instructorName} · ₹{c.priceInr.toLocaleString("en-IN")} · {c.totalLessons}{" "}
+                lessons
               </p>
             </div>
             <button

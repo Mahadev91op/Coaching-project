@@ -1,9 +1,10 @@
-import React from "react";
-import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Alert, Linking, Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
+import InAppMediaDom from "../../components/InAppMediaDom";
 import { AnimatedPressable, FadeSlideIn, SkeletonCard } from "../../components/Motion";
 import { ErrorState, ScreenHeader, StatusBadge } from "../../components/UI";
 import { apiRequest } from "../../lib/api";
@@ -27,6 +28,8 @@ interface LessonDetailPayload {
     fileType: string;
     fileSizeLabel: string;
     externalUrl: string;
+    allowDownload?: boolean;
+    blockScreenshots?: boolean;
   }>;
 }
 
@@ -36,6 +39,9 @@ interface LessonDetailPayload {
 export default function LessonDetailScreen() {
   const { lessonId } = useLocalSearchParams<{ lessonId: string }>();
   const qc = useQueryClient();
+  const [viewerMaterial, setViewerMaterial] = useState<
+    LessonDetailPayload["materials"][number] | null
+  >(null);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["student-lesson", lessonId],
@@ -58,10 +64,7 @@ export default function LessonDetailScreen() {
 
   return (
     <SafeAreaView style={styles.root}>
-      <ScreenHeader
-        title={data?.lesson.title ?? "Lesson"}
-        subtitle={data?.lesson.chapterTitle}
-      />
+      <ScreenHeader title={data?.lesson.title ?? "Lesson"} subtitle={data?.lesson.chapterTitle} />
       <ScrollView contentContainerStyle={styles.scroll}>
         {isLoading ? (
           <SkeletonCard height={220} />
@@ -74,22 +77,36 @@ export default function LessonDetailScreen() {
           <>
             <FadeSlideIn>
               <View style={styles.playerBox}>
-                <Ionicons name="play-circle" size={56} color="#FFFFFF" />
-                <Text style={styles.playerTitle}>Recorded Lesson (YouTube Unlisted)</Text>
-                <Text style={styles.playerMeta}>{data.lesson.durationMinutes} min HD video</Text>
-                <AnimatedPressable
-                  onPress={() => {
-                    if (data.lesson.videoUrl) {
-                      void Linking.openURL(data.lesson.videoUrl);
-                    }
-                  }}
-                  style={styles.watchBtn}
-                >
-                  <Text style={styles.watchBtnText}>Open video lesson</Text>
-                </AnimatedPressable>
-                <Text style={styles.disclaimer}>
-                  Note: YouTube Unlisted links do not provide DRM protection against sharing.
-                </Text>
+                {data.lesson.videoUrl ? (
+                  <View
+                    style={{
+                      width: "100%",
+                      height: 220,
+                      borderRadius: radius.md,
+                      overflow: "hidden",
+                    }}
+                  >
+                    <InAppMediaDom
+                      mode="video"
+                      url={data.lesson.videoUrl}
+                      title={data.lesson.title}
+                    />
+                  </View>
+                ) : (
+                  <Ionicons name="play-circle" size={56} color="#FFFFFF" />
+                )}
+                <View style={{ flexDirection: "row", gap: 10, marginTop: spacing.md }}>
+                  <AnimatedPressable
+                    onPress={() => {
+                      if (data.lesson.videoUrl) {
+                        void Linking.openURL(data.lesson.videoUrl);
+                      }
+                    }}
+                    style={styles.watchBtn}
+                  >
+                    <Text style={styles.watchBtnText}>Cast / External Player</Text>
+                  </AnimatedPressable>
+                </View>
               </View>
             </FadeSlideIn>
 
@@ -112,9 +129,7 @@ export default function LessonDetailScreen() {
                     style={styles.completeBtn}
                   >
                     <Text style={styles.completeBtnText}>
-                      {completeMutation.isPending
-                        ? "Saving progress..."
-                        : "✓ Mark lesson complete"}
+                      {completeMutation.isPending ? "Saving progress..." : "✓ Mark lesson complete"}
                     </Text>
                   </AnimatedPressable>
                 ) : null}
@@ -127,7 +142,7 @@ export default function LessonDetailScreen() {
                 {data.materials.map((mat) => (
                   <AnimatedPressable
                     key={mat.id}
-                    onPress={() => void Linking.openURL(mat.externalUrl)}
+                    onPress={() => setViewerMaterial(mat)}
                     style={styles.matRow}
                   >
                     <Ionicons name="document-text-outline" size={22} color={colors.primary} />
@@ -145,6 +160,53 @@ export default function LessonDetailScreen() {
           </>
         )}
       </ScrollView>
+
+      <Modal
+        visible={Boolean(viewerMaterial)}
+        animationType="slide"
+        onRequestClose={() => setViewerMaterial(null)}
+      >
+        <SafeAreaView style={styles.root}>
+          <View
+            style={[styles.rowBetween, { padding: spacing.lg, backgroundColor: colors.surface }]}
+          >
+            <Text style={[styles.matTitle, { flex: 1 }]} numberOfLines={1}>
+              {viewerMaterial?.title}
+            </Text>
+            <AnimatedPressable onPress={() => setViewerMaterial(null)}>
+              <Ionicons name="close" size={22} color={colors.text} />
+            </AnimatedPressable>
+          </View>
+          <View style={{ flex: 1, margin: spacing.md }}>
+            {viewerMaterial ? (
+              <InAppMediaDom
+                mode="document"
+                url={viewerMaterial.externalUrl}
+                title={viewerMaterial.title}
+                fileType={viewerMaterial.fileType}
+                blockScreenshots={viewerMaterial.blockScreenshots}
+              />
+            ) : null}
+          </View>
+          <View style={{ padding: spacing.lg, backgroundColor: colors.surface }}>
+            <AnimatedPressable
+              onPress={() => {
+                if (!viewerMaterial) return;
+                if (viewerMaterial.allowDownload === false) {
+                  Alert.alert("View Only", "Download is disabled by your institute.");
+                  return;
+                }
+                void Linking.openURL(viewerMaterial.externalUrl);
+              }}
+              style={styles.completeBtn}
+            >
+              <Text style={styles.completeBtnText}>
+                {viewerMaterial?.allowDownload === false ? "View Only Mode" : "Download File"}
+              </Text>
+            </AnimatedPressable>
+          </View>
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 }

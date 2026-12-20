@@ -183,9 +183,7 @@ export function ReviewsSection({
                 disabled={submitReview.isPending}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#0284C7] px-5 py-3 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:shadow-md active:scale-[0.98] disabled:opacity-60"
               >
-                <span>
-                  {submitReview.isPending ? "Submitting..." : "Submit Rating & Review"}
-                </span>
+                <span>{submitReview.isPending ? "Submitting..." : "Submit Rating & Review"}</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             </form>

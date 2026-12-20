@@ -269,7 +269,9 @@ export default function WebAccountProfilePage() {
                     <h2 className="text-xl font-bold">{s.fullName}</h2>
                     <p className="text-xs text-blue-100">
                       {s.rollNumber ?? "Student Account"} ·{" "}
-                      {enrolledCount > 0 ? `${enrolledCount} Enrolled Course(s)` : "Ready to Enroll"}
+                      {enrolledCount > 0
+                        ? `${enrolledCount} Enrolled Course(s)`
+                        : "Ready to Enroll"}
                     </p>
                   </div>
                 </div>
@@ -468,7 +470,9 @@ export default function WebAccountProfilePage() {
                     </span>
                     <div>
                       <p className="text-sm font-bold text-slate-900">
-                        {hasVerifiedEmail ? "Change / Verify Email (OTP)" : "Add & Verify Email (OTP)"}
+                        {hasVerifiedEmail
+                          ? "Change / Verify Email (OTP)"
+                          : "Add & Verify Email (OTP)"}
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500">
                         {hasVerifiedEmail ? s.email : "Link your email for email OTP login"}
@@ -511,7 +515,9 @@ export default function WebAccountProfilePage() {
                       <div className="flex gap-2">
                         <input
                           value={otpInput}
-                          onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                          onChange={(e) =>
+                            setOtpInput(e.target.value.replace(/\D/g, "").slice(0, 6))
+                          }
                           placeholder="6-digit OTP"
                           className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold tracking-widest outline-none focus:border-[#2563EB] focus:bg-white"
                         />
@@ -525,7 +531,9 @@ export default function WebAccountProfilePage() {
                         </button>
                       </div>
                     )}
-                    {emailMsg ? <p className="text-xs font-medium text-[#1D4ED8]">{emailMsg}</p> : null}
+                    {emailMsg ? (
+                      <p className="text-xs font-medium text-[#1D4ED8]">{emailMsg}</p>
+                    ) : null}
                   </div>
                 ) : null}
               </div>

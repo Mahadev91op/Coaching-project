@@ -67,9 +67,7 @@ export default function WebLivePage() {
                   rel="noreferrer"
                   className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#155EEF] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#004EEB]"
                 >
-                  <span>
-                    {item.status === "recorded" ? "Watch Recording" : "Join Live Class"}
-                  </span>
+                  <span>{item.status === "recorded" ? "Watch Recording" : "Join Live Class"}</span>
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               ) : null}

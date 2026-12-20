@@ -558,9 +558,9 @@ export const ADMIN_MODULES: AdminModuleDef[] = [
   },
 ];
 
-export const DYNAMIC_MODULE_SLUGS = ADMIN_MODULES.filter((m) =>
-  m.href.startsWith("/modules/"),
-).map((m) => m.slug);
+export const DYNAMIC_MODULE_SLUGS = ADMIN_MODULES.filter((m) => m.href.startsWith("/modules/")).map(
+  (m) => m.slug,
+);
 
 export function findAdminModuleBySlug(slug: string): AdminModuleDef | undefined {
   return ADMIN_MODULES.find((m) => m.slug === slug);

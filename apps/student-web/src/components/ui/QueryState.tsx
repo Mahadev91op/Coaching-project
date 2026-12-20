@@ -7,10 +7,7 @@ export function QueryLoading({ rows = 3 }: { rows?: number }) {
   return (
     <div className="space-y-4">
       {Array.from({ length: rows }).map((_, i) => (
-        <div
-          key={i}
-          className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white p-5"
-        >
+        <div key={i} className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white p-5">
           <div className="h-4 w-1/3 rounded bg-slate-200" />
           <div className="mt-3 h-3 w-2/3 rounded bg-slate-100" />
         </div>
@@ -19,13 +16,7 @@ export function QueryLoading({ rows = 3 }: { rows?: number }) {
   );
 }
 
-export function QueryError({
-  message,
-  onRetry,
-}: {
-  message?: string;
-  onRetry?: () => void;
-}) {
+export function QueryError({ message, onRetry }: { message?: string; onRetry?: () => void }) {
   return (
     <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50 p-5 sm:flex-row sm:items-center">
       <div className="flex items-start gap-3">

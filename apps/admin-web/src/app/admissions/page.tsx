@@ -100,7 +100,16 @@ export default function AdminAdmissionsPage() {
     enabled: formOpen,
   });
 
-  const coursesList = useMemo(() => data?.courses ?? [], [data?.courses]);
+  const { data: fallbackCourses } = useQuery({
+    queryKey: ["admin-explore-courses-fallback"],
+    queryFn: () =>
+      adminApi<Array<{ id: string; title: string; priceInr: number }>>("/api/v1/explore/courses"),
+  });
+
+  const coursesList = useMemo(
+    () => (data?.courses && data.courses.length > 0 ? data.courses : (fallbackCourses ?? [])),
+    [data?.courses, fallbackCourses],
+  );
   const courseTitleMap = useMemo(
     () => new Map(coursesList.map((c) => [c.id, c.title])),
     [coursesList],
@@ -196,8 +205,18 @@ export default function AdminAdmissionsPage() {
         <section className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
           {[
             { label: "Total Admissions", value: summary.total, icon: Users, mode: "all" },
-            { label: "Online Auto-Enrolled", value: summary.onlineCount, icon: Globe, mode: "online" },
-            { label: "Offline Desk Entries", value: summary.offlineCount, icon: BookOpen, mode: "offline" },
+            {
+              label: "Online Auto-Enrolled",
+              value: summary.onlineCount,
+              icon: Globe,
+              mode: "online",
+            },
+            {
+              label: "Offline Desk Entries",
+              value: summary.offlineCount,
+              icon: BookOpen,
+              mode: "offline",
+            },
             {
               label: "Total Fee Collected",
               value: `₹${summary.totalFeeCollectedInr.toLocaleString("en-IN")}`,
@@ -379,7 +398,10 @@ export default function AdminAdmissionsPage() {
                   <label className="text-xs font-semibold text-slate-600">
                     Select Registered Student *
                   </label>
-                  <Link href="/students" className="text-[11px] font-semibold text-[#2563EB]">
+                  <Link
+                    href="/students?action=create#add-student"
+                    className="text-[11px] font-semibold text-[#2563EB] hover:underline"
+                  >
                     + Create Student First
                   </Link>
                 </div>
@@ -427,9 +449,7 @@ export default function AdminAdmissionsPage() {
                             className="flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-colors hover:bg-blue-50"
                           >
                             <span className="font-bold text-slate-900">{st.fullName}</span>
-                            <span className="text-slate-500">
-                              {st.phone || st.email}
-                            </span>
+                            <span className="text-slate-500">{st.phone || st.email}</span>
                           </button>
                         ))
                       )}

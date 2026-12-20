@@ -106,7 +106,11 @@ export default function WebProfilePage() {
 
   const triggerTestNotification = () => {
     playCalendarChime();
-    if (typeof window !== "undefined" && "Notification" in window && window.Notification.permission === "granted") {
+    if (
+      typeof window !== "undefined" &&
+      "Notification" in window &&
+      window.Notification.permission === "granted"
+    ) {
       new window.Notification("DevSamp Coaching · Live Class Reminder", {
         body: "Your next batch session starts soon. Tap to open your dashboard.",
         icon: "/icon-192.png",
@@ -175,7 +179,9 @@ export default function WebProfilePage() {
                 </p>
                 <p className="flex items-center gap-2">
                   <User className="h-3.5 w-3.5" /> Guardian:{" "}
-                  {s.guardianName ? `${s.guardianName} (${s.guardianRelation || "Parent"})` : "Optional"}
+                  {s.guardianName
+                    ? `${s.guardianName} (${s.guardianRelation || "Parent"})`
+                    : "Optional"}
                 </p>
               </div>
             </div>

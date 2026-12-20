@@ -43,8 +43,14 @@ export default function AttendanceScreen() {
             <FadeSlideIn>
               <View style={styles.hero}>
                 <Text style={styles.pct}>{data.summary.percent}%</Text>
-                <Text style={styles.heroSub}>Overall attendance across {data.summary.total} sessions</Text>
-                <AnimatedProgressBar percent={data.summary.percent} color={colors.success} height={8} />
+                <Text style={styles.heroSub}>
+                  Overall attendance across {data.summary.total} sessions
+                </Text>
+                <AnimatedProgressBar
+                  percent={data.summary.percent}
+                  color={colors.success}
+                  height={8}
+                />
                 <View style={styles.statsRow}>
                   <Text style={[styles.stat, { color: colors.success }]}>
                     Present: {data.summary.present}

@@ -223,9 +223,7 @@ export default function AccountProfileScreen() {
                   </Text>
                 </View>
                 <AnimatedPressable
-                  onPress={() =>
-                    router.push(enrolledCount > 0 ? "/select-course" : "/explore")
-                  }
+                  onPress={() => router.push(enrolledCount > 0 ? "/select-course" : "/explore")}
                   style={styles.darkBtn}
                 >
                   <Text style={styles.darkBtnText}>
@@ -349,17 +347,18 @@ export default function AccountProfileScreen() {
             {/* Quick Account Links */}
             <FadeSlideIn delay={120}>
               <View style={styles.menuCard}>
-                <AnimatedPressable
-                  onPress={() => router.push("/add-email")}
-                  style={styles.menuRow}
-                >
+                <AnimatedPressable onPress={() => router.push("/add-email")} style={styles.menuRow}>
                   <Ionicons name="mail-outline" size={18} color="#7C3AED" />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.menuTitle}>
-                      {hasVerifiedEmail ? "Change / Verify Email (OTP)" : "Add & Verify Email (OTP)"}
+                      {hasVerifiedEmail
+                        ? "Change / Verify Email (OTP)"
+                        : "Add & Verify Email (OTP)"}
                     </Text>
                     <Text style={styles.menuSub}>
-                      {hasVerifiedEmail ? data.student.email : "Link your email for email OTP login"}
+                      {hasVerifiedEmail
+                        ? data.student.email
+                        : "Link your email for email OTP login"}
                     </Text>
                   </View>
                   <Ionicons name="chevron-forward" size={16} color={colors.muted} />

@@ -75,7 +75,9 @@ export default function TestDetailScreen() {
     <SafeAreaView style={styles.root}>
       <ScreenHeader
         title={data?.test.title ?? "Test"}
-        subtitle={data ? `${data.test.durationMinutes} mins · ${data.test.totalMarks} marks` : undefined}
+        subtitle={
+          data ? `${data.test.durationMinutes} mins · ${data.test.totalMarks} marks` : undefined
+        }
       />
       <ScrollView contentContainerStyle={styles.scroll}>
         {isLoading ? (
@@ -121,13 +123,8 @@ export default function TestDetailScreen() {
             {/* Question Palette */}
             <View style={styles.palette}>
               {data.questions.map((q, idx) => (
-                <View
-                  key={q.id}
-                  style={[styles.paletteDot, answers[q.id] && styles.paletteDone]}
-                >
-                  <Text
-                    style={[styles.paletteText, answers[q.id] && { color: colors.onPrimary }]}
-                  >
+                <View key={q.id} style={[styles.paletteDot, answers[q.id] && styles.paletteDone]}>
+                  <Text style={[styles.paletteText, answers[q.id] && { color: colors.onPrimary }]}>
                     {idx + 1}
                   </Text>
                 </View>
@@ -153,17 +150,13 @@ export default function TestDetailScreen() {
                           return (
                             <AnimatedPressable
                               key={opt.key}
-                              onPress={() =>
-                                setAnswers((prev) => ({ ...prev, [q.id]: opt.key }))
-                              }
+                              onPress={() => setAnswers((prev) => ({ ...prev, [q.id]: opt.key }))}
                               style={[styles.optRow, selected && styles.optSelected]}
                             >
                               <Text style={[styles.optKey, selected && { color: colors.primary }]}>
                                 {opt.key}.
                               </Text>
-                              <Text
-                                style={[styles.optText, selected && { color: colors.primary }]}
-                              >
+                              <Text style={[styles.optText, selected && { color: colors.primary }]}>
                                 {opt.text}
                               </Text>
                             </AnimatedPressable>
@@ -253,5 +246,11 @@ const styles = StyleSheet.create({
   resultSub: { fontSize: 14, color: "#DBEAFE", fontWeight: "500" },
   sectionTitle: { fontSize: 16, fontWeight: "700", color: colors.text, marginBottom: spacing.sm },
   meta: { fontSize: 12, color: colors.muted },
-  explanation: { fontSize: 13, color: colors.text, backgroundColor: colors.surfaceSubtle, padding: spacing.md, borderRadius: radius.sm },
+  explanation: {
+    fontSize: 13,
+    color: colors.text,
+    backgroundColor: colors.surfaceSubtle,
+    padding: spacing.md,
+    borderRadius: radius.sm,
+  },
 });

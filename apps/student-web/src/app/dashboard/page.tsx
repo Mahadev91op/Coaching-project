@@ -219,9 +219,7 @@ export default function StudentDashboardPage() {
                 </span>
                 <span className="text-xs font-semibold text-slate-400">View →</span>
               </div>
-              <p className="mt-3 text-2xl font-bold text-slate-900">
-                {data.metrics.pendingTasks}
-              </p>
+              <p className="mt-3 text-2xl font-bold text-slate-900">{data.metrics.pendingTasks}</p>
               <p className="text-xs font-medium text-slate-500">Pending Tasks</p>
             </Link>
 

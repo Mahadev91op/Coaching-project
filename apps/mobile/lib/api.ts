@@ -38,7 +38,10 @@ function writeStorage(key: string, value: string | null) {
     if (typeof globalThis !== "undefined" && "localStorage" in globalThis) {
       const storage = (
         globalThis as {
-          localStorage?: { setItem: (k: string, v: string) => void; removeItem: (k: string) => void };
+          localStorage?: {
+            setItem: (k: string, v: string) => void;
+            removeItem: (k: string) => void;
+          };
         }
       ).localStorage;
       if (value) {

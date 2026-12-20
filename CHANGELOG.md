@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ## [0.1.0] - 2026-12-19
 
 ### Added
+
 - Initial monorepo foundation with `pnpm` workspaces and Turborepo.
 - Four application scaffolds: `apps/student-web`, `apps/admin-web`, `apps/mobile`, `apps/api`.
 - Eleven shared packages: `typescript-config`, `eslint-config`, `config`, `types`, `validation`, `shared`, `api-client`, `database`, `auth`, `ui-web`, `ui-mobile`.
@@ -15,4 +16,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Environment variable templates, ESLint/Prettier/TypeScript configs, GitHub Actions CI template, and Docker Compose PostgreSQL dev foundation.
 
 ### Note
+
 - Foundation only. No product features, business logic, database tables, or authentication flows are implemented yet.

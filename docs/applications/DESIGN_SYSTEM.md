@@ -10,14 +10,14 @@
 
 ## Color Foundation
 
-| Token Role | Guidance |
-| --- | --- |
-| Primary | Professional Blue (e.g., `#2563EB` base, `#1D4ED8` hover, `#EFF6FF` subtle tint) |
-| Surface / Background | Pure White (`#FFFFFF`) cards on soft neutral canvas (`#F8FAFC`) |
-| Borders | Subtle neutral gray (`#E2E8F0`) |
-| Text Primary | High-contrast slate (`#0F172A`) |
-| Text Secondary | Muted slate (`#475569`) |
-| Semantic | Success green, Warning amber, Error red, Info blue — always paired with text/icon |
+| Token Role           | Guidance                                                                          |
+| -------------------- | --------------------------------------------------------------------------------- |
+| Primary              | Professional Blue (e.g., `#2563EB` base, `#1D4ED8` hover, `#EFF6FF` subtle tint)  |
+| Surface / Background | Pure White (`#FFFFFF`) cards on soft neutral canvas (`#F8FAFC`)                   |
+| Borders              | Subtle neutral gray (`#E2E8F0`)                                                   |
+| Text Primary         | High-contrast slate (`#0F172A`)                                                   |
+| Text Secondary       | Muted slate (`#475569`)                                                           |
+| Semantic             | Success green, Warning amber, Error red, Info blue — always paired with text/icon |
 
 Per-tenant branding (logo + primary brand accent override) will layer cleanly onto CSS variables (web) and React Native Paper theme tokens (mobile) while preserving contrast minimums.
 

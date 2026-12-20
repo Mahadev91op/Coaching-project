@@ -3,6 +3,7 @@
 > **STATUS: PLANNED — Reference summary. Detailed specs live alongside the user's PDFs in `Files/`.**
 
 DevSamp Coaching Platform is a multi-tenant SaaS for coaching institutes covering:
+
 - Institute branding, profiles, branches, roles, and settings.
 - Admissions, students, parents, teachers, and staff management.
 - Courses, subjects, chapters, lessons, batches, and timetables.

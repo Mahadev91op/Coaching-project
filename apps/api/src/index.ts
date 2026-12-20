@@ -4,7 +4,10 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
 
 // Load root `.env` automatically for local dev when variables are not already injected.
-const envCandidates = [path.resolve(process.cwd(), ".env"), path.resolve(process.cwd(), "../../.env")];
+const envCandidates = [
+  path.resolve(process.cwd(), ".env"),
+  path.resolve(process.cwd(), "../../.env"),
+];
 for (const envPath of envCandidates) {
   if (fs.existsSync(envPath)) {
     const content = fs.readFileSync(envPath, "utf8");

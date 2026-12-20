@@ -10,7 +10,9 @@ export default function AdminNotificationsPage() {
   const qc = useQueryClient();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [category, setCategory] = useState<"announcement" | "live" | "test" | "fee">("announcement");
+  const [category, setCategory] = useState<"announcement" | "live" | "test" | "fee">(
+    "announcement",
+  );
   const [notice, setNotice] = useState<string | null>(null);
 
   const { data } = useQuery({

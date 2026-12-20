@@ -93,10 +93,7 @@ export default function AssignmentsScreen() {
                   ) : null}
 
                   {item.status === "pending" && activeId !== item.id ? (
-                    <AnimatedPressable
-                      onPress={() => setActiveId(item.id)}
-                      style={styles.btn}
-                    >
+                    <AnimatedPressable onPress={() => setActiveId(item.id)} style={styles.btn}>
                       <Text style={styles.btnText}>Submit solution</Text>
                     </AnimatedPressable>
                   ) : null}
@@ -111,9 +108,7 @@ export default function AssignmentsScreen() {
                         style={styles.input}
                       />
                       <AnimatedPressable
-                        onPress={() =>
-                          submitMutation.mutate({ id: item.id, text: submissionText })
-                        }
+                        onPress={() => submitMutation.mutate({ id: item.id, text: submissionText })}
                         style={styles.btn}
                       >
                         <Text style={styles.btnText}>

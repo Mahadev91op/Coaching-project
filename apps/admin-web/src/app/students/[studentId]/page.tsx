@@ -169,9 +169,7 @@ export default function StudentProfile360Page({
     onSuccess: async (res) => {
       setErrorMsg(null);
       setEnrollCourseId("");
-      setNotice(
-        `Student enrolled in course!${res.emailSent ? " Confirmation email sent." : ""}`,
-      );
+      setNotice(`Student enrolled in course!${res.emailSent ? " Confirmation email sent." : ""}`);
       await qc.invalidateQueries({ queryKey: ["admin-student-profile", studentId] });
       await qc.invalidateQueries({ queryKey: ["admin-students-list"] });
     },
@@ -247,7 +245,9 @@ export default function StudentProfile360Page({
           <div className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-white" />
         ) : isError || !data ? (
           <div className="flex items-center justify-between rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
-            <span>{error instanceof Error ? error.message : "Could not load student profile."}</span>
+            <span>
+              {error instanceof Error ? error.message : "Could not load student profile."}
+            </span>
             <button
               type="button"
               onClick={() => void refetch()}
@@ -325,7 +325,11 @@ export default function StudentProfile360Page({
                   icon: BookOpen,
                 },
                 { key: "details", label: "Personal & Guardian Info", icon: User },
-                { key: "history", label: `Profile Edit History (${history.length})`, icon: History },
+                {
+                  key: "history",
+                  label: `Profile Edit History (${history.length})`,
+                  icon: History,
+                },
               ].map((t) => {
                 const Icon = t.icon;
                 const active = tab === t.key;
@@ -443,8 +447,7 @@ export default function StudentProfile360Page({
                   ) : (
                     data.enrolledCourses.map((ec) => {
                       const isUpdating = pendingEnrollmentId === ec.enrollmentId;
-                      const autoProgress =
-                        ec.status === "completed" ? 100 : ec.progressPercent;
+                      const autoProgress = ec.status === "completed" ? 100 : ec.progressPercent;
                       const evHistory = safeParse<
                         Array<{ id: string; action: string; note: string; at: string }>
                       >(ec.historyJson, []);
@@ -536,9 +539,7 @@ export default function StudentProfile360Page({
                                 }
                                 className="inline-flex items-center gap-1 rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-bold text-[#2563EB] transition-all hover:bg-blue-100 active:scale-95"
                               >
-                                {isUpdating ? (
-                                  <RefreshCw className="h-3 w-3 animate-spin" />
-                                ) : null}
+                                {isUpdating ? <RefreshCw className="h-3 w-3 animate-spin" /> : null}
                                 Renew
                               </button>
                               {ec.status !== "completed" ? (

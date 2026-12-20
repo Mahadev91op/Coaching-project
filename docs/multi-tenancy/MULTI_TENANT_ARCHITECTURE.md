@@ -39,6 +39,7 @@ Any client-editable field (URL query param, request body `tenantId`, `localStora
 ## 7. Authorization & Tenant Checks
 
 Tenant isolation and RBAC work together:
+
 1. Is the actor authenticated?
 2. Is the actor an active member of the target tenant?
 3. Does the actor's role/permission allow this action?
@@ -55,12 +56,12 @@ Security-sensitive and cross-tenant actions emit immutable audit records storing
 
 ## 10. Platform Administrators vs. Institute Administrators
 
-| Aspect | Platform Admin (DevSamp) | Institute Admin (Tenant) |
-| --- | --- | --- |
-| Scope | Cross-tenant (explicitly gated) | Single institute (`tenantId`) |
-| Routes | `/api/v1/platform-admin/*` | `/api/v1/*` |
+| Aspect       | Platform Admin (DevSamp)                                      | Institute Admin (Tenant)                                 |
+| ------------ | ------------------------------------------------------------- | -------------------------------------------------------- |
+| Scope        | Cross-tenant (explicitly gated)                               | Single institute (`tenantId`)                            |
+| Routes       | `/api/v1/platform-admin/*`                                    | `/api/v1/*`                                              |
 | Capabilities | Provision/suspend tenants, billing plans, support diagnostics | Manage institute users, courses, batches, fees, settings |
-| Audit | Mandatory on every cross-tenant access | Mandatory on privileged tenant actions |
+| Audit        | Mandatory on every cross-tenant access                        | Mandatory on privileged tenant actions                   |
 
 ## 11. Future Custom Domains & Branding
 

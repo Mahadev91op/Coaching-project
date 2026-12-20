@@ -136,10 +136,7 @@ export default function NotificationsScreen() {
         {readCount > 0 ? (
           <View style={styles.toolbarRow}>
             <Text style={styles.toolbarHint}>Tap any unread card to mark as read</Text>
-            <AnimatedPressable
-              onPress={() => clearReadMutation.mutate()}
-              style={styles.clearBtn}
-            >
+            <AnimatedPressable onPress={() => clearReadMutation.mutate()} style={styles.clearBtn}>
               <Ionicons name="trash-outline" size={14} color={colors.error} />
               <Text style={styles.clearBtnText}>Clear read</Text>
             </AnimatedPressable>

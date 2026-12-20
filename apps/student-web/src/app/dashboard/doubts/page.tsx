@@ -25,8 +25,7 @@ export default function WebDoubtsPage() {
 
   const { data: homeData } = useQuery({
     queryKey: ["web-student-home", courseId],
-    queryFn: () =>
-      webApi<{ activeCourse?: { title?: string } | null }>("/api/v1/student/home"),
+    queryFn: () => webApi<{ activeCourse?: { title?: string } | null }>("/api/v1/student/home"),
   });
 
   const activeCourseName = homeData?.activeCourse?.title ?? "Enrolled Course";

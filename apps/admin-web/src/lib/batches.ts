@@ -10,9 +10,7 @@ export const DEFAULT_BATCHES = [
  * Build a deduplicated list of selectable batches from existing DB student records
  * plus the institute's standard batches. Never requires free-text typing.
  */
-export function getAvailableBatches(
-  students?: Array<{ batchName?: string | null }>,
-): string[] {
+export function getAvailableBatches(students?: Array<{ batchName?: string | null }>): string[] {
   const set = new Set<string>(DEFAULT_BATCHES);
   for (const s of students ?? []) {
     const trimmed = s.batchName?.trim();

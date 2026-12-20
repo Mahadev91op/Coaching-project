@@ -5,6 +5,7 @@
 Do **not** open public issues for security vulnerabilities, especially tenant-isolation bypasses, authorization flaws, or exposed credentials.
 
 Report security issues privately to the DevSamp security maintainers with:
+
 1. Affected application or package (`apps/api`, `apps/student-web`, `apps/admin-web`, `apps/mobile`, `packages/*`).
 2. Reproduction steps and impact assessment (especially cross-tenant impact).
 3. Suggested remediation if known.

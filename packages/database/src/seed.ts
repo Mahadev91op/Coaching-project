@@ -65,7 +65,8 @@ async function main() {
         title: "Data Structures & Algorithms",
         instructorName: "Prof. Kavita Rao",
         category: "Core CS",
-        description: "Master arrays, trees, graphs, dynamic programming, and problem-solving patterns.",
+        description:
+          "Master arrays, trees, graphs, dynamic programming, and problem-solving patterns.",
         progressPercent: 78,
         totalLessons: 4,
         completedLessons: 2,
@@ -76,7 +77,8 @@ async function main() {
         title: "Database Management Systems",
         instructorName: "Dr. Rohan Kulkarni",
         category: "Backend",
-        description: "Relational modeling, SQL indexing, ACID transactions, and query optimization.",
+        description:
+          "Relational modeling, SQL indexing, ACID transactions, and query optimization.",
         progressPercent: 62,
         totalLessons: 3,
         completedLessons: 1,
@@ -87,7 +89,8 @@ async function main() {
         title: "System Design Fundamentals",
         instructorName: "Prof. Ananya Sen",
         category: "Architecture",
-        description: "Scalability, caching, load balancing, queues, and multi-tenant SaaS patterns.",
+        description:
+          "Scalability, caching, load balancing, queues, and multi-tenant SaaS patterns.",
         progressPercent: 45,
         totalLessons: 2,
         completedLessons: 0,
@@ -272,7 +275,8 @@ async function main() {
       courseId: dsaCourse.id,
       subjectName: "DSA",
       title: "Dijkstra Shortest Path Implementation",
-      instructions: "Implement Dijkstra using a min-heap and explain time complexity for sparse graphs.",
+      instructions:
+        "Implement Dijkstra using a min-heap and explain time complexity for sparse graphs.",
       dueDateLabel: "Due tomorrow · 11:59 PM",
       status: "pending",
       maxScore: 20,
@@ -282,7 +286,8 @@ async function main() {
       courseId: dbCourse.id,
       subjectName: "DBMS",
       title: "Multi-Tenant Schema Normalization Lab",
-      instructions: "Design a normalized 3NF schema for batches, students, and attendance with tenant_id indexes.",
+      instructions:
+        "Design a normalized 3NF schema for batches, students, and attendance with tenant_id indexes.",
       dueDateLabel: "Due in 3 days",
       status: "pending",
       maxScore: 25,
@@ -311,7 +316,8 @@ async function main() {
       question: "When should we prefer Bellman-Ford over Dijkstra for shortest paths?",
       status: "answered",
       teacherName: "Prof. Kavita Rao",
-      teacherReply: "Use Bellman-Ford whenever edges can have negative weights, since Dijkstra assumes non-negative edge costs.",
+      teacherReply:
+        "Use Bellman-Ford whenever edges can have negative weights, since Dijkstra assumes non-negative edge costs.",
     },
     {
       tenantId: tenant.id,
@@ -427,20 +433,109 @@ async function main() {
   ]);
 
   await db.insert(schema.attendanceRecords).values([
-    { tenantId: tenant.id, studentId: student.id, dateLabel: "Dec 18, 2026", subjectName: "DSA", status: "present", remarks: "On time" },
-    { tenantId: tenant.id, studentId: student.id, dateLabel: "Dec 17, 2026", subjectName: "DBMS", status: "present", remarks: "On time" },
-    { tenantId: tenant.id, studentId: student.id, dateLabel: "Dec 16, 2026", subjectName: "System Design", status: "late", remarks: "Joined 10m late" },
-    { tenantId: tenant.id, studentId: student.id, dateLabel: "Dec 15, 2026", subjectName: "DSA", status: "present", remarks: "On time" },
-    { tenantId: tenant.id, studentId: student.id, dateLabel: "Dec 14, 2026", subjectName: "DBMS", status: "absent", remarks: "Prior leave" },
+    {
+      tenantId: tenant.id,
+      studentId: student.id,
+      dateLabel: "Dec 18, 2026",
+      subjectName: "DSA",
+      status: "present",
+      remarks: "On time",
+    },
+    {
+      tenantId: tenant.id,
+      studentId: student.id,
+      dateLabel: "Dec 17, 2026",
+      subjectName: "DBMS",
+      status: "present",
+      remarks: "On time",
+    },
+    {
+      tenantId: tenant.id,
+      studentId: student.id,
+      dateLabel: "Dec 16, 2026",
+      subjectName: "System Design",
+      status: "late",
+      remarks: "Joined 10m late",
+    },
+    {
+      tenantId: tenant.id,
+      studentId: student.id,
+      dateLabel: "Dec 15, 2026",
+      subjectName: "DSA",
+      status: "present",
+      remarks: "On time",
+    },
+    {
+      tenantId: tenant.id,
+      studentId: student.id,
+      dateLabel: "Dec 14, 2026",
+      subjectName: "DBMS",
+      status: "absent",
+      remarks: "Prior leave",
+    },
   ]);
 
   await db.insert(schema.timetableSlots).values([
-    { tenantId: tenant.id, dayOfWeek: "Mon", timeLabel: "10:30 AM", subjectName: "Data Structures & Algorithms", instructorName: "Prof. Kavita Rao", roomLabel: "Room 304", slotType: "live", sortOrder: 1 },
-    { tenantId: tenant.id, dayOfWeek: "Mon", timeLabel: "4:00 PM", subjectName: "Database Management Systems", instructorName: "Dr. Rohan Kulkarni", roomLabel: "YT Live", slotType: "live", sortOrder: 2 },
-    { tenantId: tenant.id, dayOfWeek: "Tue", timeLabel: "9:30 AM", subjectName: "System Design Fundamentals", instructorName: "Prof. Ananya Sen", roomLabel: "Room 201", slotType: "lecture", sortOrder: 1 },
-    { tenantId: tenant.id, dayOfWeek: "Wed", timeLabel: "10:30 AM", subjectName: "DSA Problem Solving Lab", instructorName: "Prof. Kavita Rao", roomLabel: "Lab 2", slotType: "lab", sortOrder: 1 },
-    { tenantId: tenant.id, dayOfWeek: "Thu", timeLabel: "11:00 AM", subjectName: "PostgreSQL Performance", instructorName: "Dr. Rohan Kulkarni", roomLabel: "Room 304", slotType: "lecture", sortOrder: 1 },
-    { tenantId: tenant.id, dayOfWeek: "Fri", timeLabel: "5:00 PM", subjectName: "Doubt Clearing Session", instructorName: "Prof. Kavita Rao", roomLabel: "YT Live", slotType: "live", sortOrder: 1 },
+    {
+      tenantId: tenant.id,
+      dayOfWeek: "Mon",
+      timeLabel: "10:30 AM",
+      subjectName: "Data Structures & Algorithms",
+      instructorName: "Prof. Kavita Rao",
+      roomLabel: "Room 304",
+      slotType: "live",
+      sortOrder: 1,
+    },
+    {
+      tenantId: tenant.id,
+      dayOfWeek: "Mon",
+      timeLabel: "4:00 PM",
+      subjectName: "Database Management Systems",
+      instructorName: "Dr. Rohan Kulkarni",
+      roomLabel: "YT Live",
+      slotType: "live",
+      sortOrder: 2,
+    },
+    {
+      tenantId: tenant.id,
+      dayOfWeek: "Tue",
+      timeLabel: "9:30 AM",
+      subjectName: "System Design Fundamentals",
+      instructorName: "Prof. Ananya Sen",
+      roomLabel: "Room 201",
+      slotType: "lecture",
+      sortOrder: 1,
+    },
+    {
+      tenantId: tenant.id,
+      dayOfWeek: "Wed",
+      timeLabel: "10:30 AM",
+      subjectName: "DSA Problem Solving Lab",
+      instructorName: "Prof. Kavita Rao",
+      roomLabel: "Lab 2",
+      slotType: "lab",
+      sortOrder: 1,
+    },
+    {
+      tenantId: tenant.id,
+      dayOfWeek: "Thu",
+      timeLabel: "11:00 AM",
+      subjectName: "PostgreSQL Performance",
+      instructorName: "Dr. Rohan Kulkarni",
+      roomLabel: "Room 304",
+      slotType: "lecture",
+      sortOrder: 1,
+    },
+    {
+      tenantId: tenant.id,
+      dayOfWeek: "Fri",
+      timeLabel: "5:00 PM",
+      subjectName: "Doubt Clearing Session",
+      instructorName: "Prof. Kavita Rao",
+      roomLabel: "YT Live",
+      slotType: "live",
+      sortOrder: 1,
+    },
   ]);
 
   await db.insert(schema.feeInvoices).values([
@@ -518,7 +613,8 @@ async function main() {
       subject: "Live class audio clarity feedback",
       message: "Yesterday's recording had slightly low mic volume in the first 5 minutes.",
       status: "resolved",
-      reply: "Thank you Aarav! Our studio team has adjusted the microphone gain for upcoming sessions.",
+      reply:
+        "Thank you Aarav! Our studio team has adjusted the microphone gain for upcoming sessions.",
     },
   ]);
 

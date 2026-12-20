@@ -1,11 +1,4 @@
-import {
-  boolean,
-  integer,
-  pgTable,
-  text,
-  timestamp,
-  uuid,
-} from "drizzle-orm/pg-core";
+import { boolean, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 /**
  * Multi-tenant coaching platform schema (PostgreSQL / Neon).
@@ -142,10 +135,13 @@ export const studyMaterials = pgTable("study_materials", {
     .references(() => tenants.id, { onDelete: "cascade" }),
   courseId: uuid("course_id").references(() => courses.id, { onDelete: "set null" }),
   subjectName: text("subject_name").notNull(),
+  chapterTitle: text("chapter_title"),
   title: text("title").notNull(),
   fileType: text("file_type").notNull().default("PDF"),
   fileSizeLabel: text("file_size_label").notNull().default("1.2 MB"),
   externalUrl: text("external_url").notNull(),
+  allowDownload: boolean("allow_download").notNull().default(true),
+  blockScreenshots: boolean("block_screenshots").notNull().default(false),
   isFavourite: boolean("is_favourite").notNull().default(false),
   isDownloaded: boolean("is_downloaded").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

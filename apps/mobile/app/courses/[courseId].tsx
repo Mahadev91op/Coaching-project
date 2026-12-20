@@ -123,9 +123,7 @@ export default function CourseDetailScreen() {
                       <Text style={styles.metaText}>{lesson.durationMinutes} min</Text>
                     </View>
                     <StatusBadge
-                      label={
-                        lesson.isCompleted ? "Done" : lesson.isLocked ? "Locked" : "Watch"
-                      }
+                      label={lesson.isCompleted ? "Done" : lesson.isLocked ? "Locked" : "Watch"}
                       tone={
                         lesson.isCompleted ? "success" : lesson.isLocked ? "neutral" : "primary"
                       }

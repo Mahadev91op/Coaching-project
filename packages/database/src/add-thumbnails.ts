@@ -10,9 +10,7 @@ async function main() {
   if (!databaseUrl) throw new Error("DATABASE_URL is required.");
   const db = createDbClient(databaseUrl);
 
-  await db.execute(
-    sql.raw(`ALTER TABLE courses ADD COLUMN IF NOT EXISTS thumbnail_url text`),
-  );
+  await db.execute(sql.raw(`ALTER TABLE courses ADD COLUMN IF NOT EXISTS thumbnail_url text`));
 
   const allCourses = await db.select().from(schema.courses);
   for (const c of allCourses) {
@@ -32,10 +30,7 @@ async function main() {
         "https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=900&q=80";
     }
 
-    await db
-      .update(schema.courses)
-      .set({ thumbnailUrl: url })
-      .where(eq(schema.courses.id, c.id));
+    await db.update(schema.courses).set({ thumbnailUrl: url }).where(eq(schema.courses.id, c.id));
   }
 
   console.info(`Updated thumbnail_url for ${allCourses.length} courses in Neon DB.`);

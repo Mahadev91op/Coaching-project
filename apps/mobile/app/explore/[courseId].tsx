@@ -41,7 +41,11 @@ interface ExploreDetailPayload {
 }
 
 const PAYMENT_METHODS = [
-  { id: "UPI (Razorpay Test)", label: "UPI / GPay / PhonePe", icon: "phone-portrait-outline" as const },
+  {
+    id: "UPI (Razorpay Test)",
+    label: "UPI / GPay / PhonePe",
+    icon: "phone-portrait-outline" as const,
+  },
   { id: "Card (Razorpay Test)", label: "Debit / Credit Card", icon: "card-outline" as const },
   { id: "NetBanking (Razorpay Test)", label: "NetBanking", icon: "business-outline" as const },
 ];
@@ -109,10 +113,7 @@ export default function ExploreCourseDetailScreen() {
 
   return (
     <SafeAreaView style={styles.root}>
-      <ScreenHeader
-        title="Course Details"
-        subtitle={data?.course.category ?? "Program preview"}
-      />
+      <ScreenHeader title="Course Details" subtitle={data?.course.category ?? "Program preview"} />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {isLoading ? (
@@ -138,9 +139,7 @@ export default function ExploreCourseDetailScreen() {
                   style={styles.heroOverlay}
                 >
                   <StatusBadge
-                    label={
-                      data.course.isEnrolled ? "ENROLLED" : data.course.category.toUpperCase()
-                    }
+                    label={data.course.isEnrolled ? "ENROLLED" : data.course.category.toUpperCase()}
                     tone={data.course.isEnrolled ? "success" : "primary"}
                   />
                   <Text style={styles.heroTitle}>{data.course.title}</Text>
@@ -236,9 +235,7 @@ export default function ExploreCourseDetailScreen() {
               <Text style={styles.lessonTitle} numberOfLines={1}>
                 {data?.course.title}
               </Text>
-              <Text style={styles.price}>
-                ₹{data?.course.priceInr.toLocaleString("en-IN")}
-              </Text>
+              <Text style={styles.price}>₹{data?.course.priceInr.toLocaleString("en-IN")}</Text>
             </View>
 
             {successMsg ? (

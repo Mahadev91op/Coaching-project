@@ -102,6 +102,7 @@ export interface AdminOverviewPayload {
   lessons: Array<{
     id: string;
     courseId: string;
+    subjectName: string;
     title: string;
     chapterTitle: string;
     durationMinutes: number;
@@ -142,10 +143,14 @@ export interface AdminOverviewPayload {
   }>;
   materials: Array<{
     id: string;
+    courseId: string | null;
     title: string;
     subjectName: string;
+    chapterTitle: string | null;
     externalUrl: string;
     fileSizeLabel: string;
+    allowDownload: boolean;
+    blockScreenshots: boolean;
   }>;
   assignments: Array<{
     id: string;

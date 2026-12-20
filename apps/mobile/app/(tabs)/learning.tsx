@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from "react";
 import {
+  Alert,
   Linking,
+  Modal,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -10,13 +12,38 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
+import InAppMediaDom from "../../components/InAppMediaDom";
 import { AnimatedPressable, FadeSlideIn, SkeletonCard } from "../../components/Motion";
 import { EmptyState, ErrorState, ScreenHeader, StatusBadge } from "../../components/UI";
 import { apiRequest, getActiveCourseId } from "../../lib/api";
 import { useTabBarScroll } from "../../lib/tabBarScroll";
 import { cardShadow, colors, radius, spacing } from "../../theme/tokens";
+
+interface LessonItem {
+  id: string;
+  subjectName: string;
+  chapterTitle: string;
+  title: string;
+  durationMinutes: number;
+  videoUrl: string | null;
+  notesSummary: string;
+  isCompleted: boolean;
+  isLocked: boolean;
+  createdAt: string;
+}
+
+interface MaterialItem {
+  id: string;
+  title: string;
+  subjectName: string;
+  chapterTitle: string | null;
+  fileType?: string;
+  fileSizeLabel: string;
+  externalUrl: string;
+  allowDownload: boolean;
+  blockScreenshots: boolean;
+}
 
 interface CourseLearningPayload {
   course: {
@@ -26,22 +53,8 @@ interface CourseLearningPayload {
     category: string;
     progressPercent: number;
   } | null;
-  lessons: Array<{
-    id: string;
-    chapterTitle: string;
-    title: string;
-    durationMinutes: number;
-    isCompleted: boolean;
-    isLocked: boolean;
-    createdAt: string;
-  }>;
-  materials: Array<{
-    id: string;
-    title: string;
-    subjectName: string;
-    fileSizeLabel: string;
-    externalUrl: string;
-  }>;
+  lessons: LessonItem[];
+  materials: MaterialItem[];
   assignments: Array<{
     id: string;
     title: string;
@@ -61,23 +74,36 @@ interface CourseLearningPayload {
 
 type LearningTab = "syllabus" | "materials" | "tasks" | "doubts";
 
-/**
- * Single-Course Learning Hub:
- * Shows ONLY the active course's Syllabus & Videos, Study Materials (PDFs), Assignments, and Doubts.
- */
 export default function LearningScreen() {
-  const router = useRouter();
   const qc = useQueryClient();
   const scrollCtx = useTabBarScroll();
   const activeCourseId = getActiveCourseId();
 
   const [tab, setTab] = useState<LearningTab>("syllabus");
+  // Direct Chapter Syllabus Flow: Chapters -> In-App Player + Multi-Video Tabs + Related Materials
+  const [selectedChapter, setSelectedChapter] = useState<string | null>(null);
+  const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
+
+  // Materials Flow: Subjects -> Chapters -> In-App Universal Reader
+  const [matSubject, setMatSubject] = useState<string | null>(null);
+  const [matChapter, setMatChapter] = useState<string | null>(null);
+  const [viewerMaterial, setViewerMaterial] = useState<MaterialItem | null>(null);
+
   const [doubtText, setDoubtText] = useState("");
   const [submissionDraft, setSubmissionDraft] = useState<Record<string, string>>({});
 
   const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ["student-course-learning", activeCourseId],
     queryFn: () => apiRequest<CourseLearningPayload>("/api/v1/student/course-learning"),
+  });
+
+  const completeMutation = useMutation({
+    mutationFn: (lessonId: string) =>
+      apiRequest(`/api/v1/student/lessons/${lessonId}/complete`, { method: "POST" }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["student-course-learning"] });
+      void qc.invalidateQueries({ queryKey: ["student-home"] });
+    },
   });
 
   const submitTask = useMutation({
@@ -98,7 +124,7 @@ export default function LearningScreen() {
         method: "POST",
         body: JSON.stringify({
           courseName: data?.course?.title ?? "Course",
-          chapterName: "General",
+          chapterName: selectedChapter || "General",
           question: doubtText.trim(),
         }),
       }),
@@ -108,70 +134,136 @@ export default function LearningScreen() {
     },
   });
 
-  const chapters = useMemo(() => {
-    const map = new Map<string, CourseLearningPayload["lessons"]>();
-    for (const lesson of data?.lessons ?? []) {
-      const list = map.get(lesson.chapterTitle) ?? [];
-      list.push(lesson);
-      map.set(lesson.chapterTitle, list);
+  // Syllabus directly lists Chapters (with Others at the end only if present)
+  const syllabusChapters = useMemo(() => {
+    const map = new Map<string, LessonItem[]>();
+    for (const l of data?.lessons ?? []) {
+      const ch = l.chapterTitle?.trim() || "Others";
+      const list = map.get(ch) ?? [];
+      list.push(l);
+      map.set(ch, list);
     }
-    return Array.from(map.entries());
+    return Array.from(map.entries()).sort(([a], [b]) => {
+      if (a === "Others") return 1;
+      if (b === "Others") return -1;
+      return 0;
+    });
   }, [data?.lessons]);
 
+  const chapterLessons = useMemo(() => {
+    if (!selectedChapter) return [];
+    return syllabusChapters.find(([c]) => c === selectedChapter)?.[1] ?? [];
+  }, [selectedChapter, syllabusChapters]);
+
+  const activeLesson = useMemo(() => {
+    if (chapterLessons.length === 0) return null;
+    return chapterLessons.find((l) => l.id === activeLessonId) ?? chapterLessons[0] ?? null;
+  }, [chapterLessons, activeLessonId]);
+
+  const relatedMaterials = useMemo(() => {
+    if (!selectedChapter) return [];
+    const mats = data?.materials ?? [];
+    const matched = mats.filter(
+      (m) =>
+        m.chapterTitle?.toLowerCase() === selectedChapter.toLowerCase() ||
+        (activeLesson && m.subjectName.toLowerCase() === activeLesson.subjectName.toLowerCase()),
+    );
+    return matched.length > 0 ? matched : mats.slice(0, 3);
+  }, [selectedChapter, data?.materials, activeLesson]);
+
+  const materialSubjects = useMemo(() => {
+    const map = new Map<string, MaterialItem[]>();
+    for (const m of data?.materials ?? []) {
+      const sub = m.subjectName?.trim() || "Others";
+      const list = map.get(sub) ?? [];
+      list.push(m);
+      map.set(sub, list);
+    }
+    return Array.from(map.entries()).sort(([a], [b]) => {
+      if (a === "Others") return 1;
+      if (b === "Others") return -1;
+      return a.localeCompare(b);
+    });
+  }, [data?.materials]);
+
+  const materialChapters = useMemo(() => {
+    if (!matSubject) return [];
+    const items = materialSubjects.find(([s]) => s === matSubject)?.[1] ?? [];
+    const hasNamed = items.some((m) => m.chapterTitle && m.chapterTitle.trim().length > 0);
+    if (!hasNamed) return [];
+    const map = new Map<string, MaterialItem[]>();
+    for (const m of items) {
+      const ch = m.chapterTitle?.trim() || "Others";
+      const list = map.get(ch) ?? [];
+      list.push(m);
+      map.set(ch, list);
+    }
+    return Array.from(map.entries()).sort(([a], [b]) => {
+      if (a === "Others") return 1;
+      if (b === "Others") return -1;
+      return 0;
+    });
+  }, [matSubject, materialSubjects]);
+
+  const visibleMaterials = useMemo(() => {
+    if (!matSubject) return [];
+    const items = materialSubjects.find(([s]) => s === matSubject)?.[1] ?? [];
+    if (matSubject === "Others" || materialChapters.length === 0) return items;
+    if (!matChapter) return [];
+    return materialChapters.find(([c]) => c === matChapter)?.[1] ?? [];
+  }, [matSubject, matChapter, materialSubjects, materialChapters]);
+
   return (
-    <SafeAreaView style={styles.root} edges={["top"]}>
+    <SafeAreaView style={styles.safe} edges={["top"]}>
       <ScreenHeader
-        title={data?.course?.title ?? "Syllabus & Learning"}
+        title={data?.course?.title ?? "My Learning"}
         subtitle={
           data?.course
-            ? `${data.course.instructorName} · ${data.course.progressPercent}% completed`
-            : "Course syllabus, materials, tasks & doubts"
+            ? `${data.course.instructorName} · ${data.course.progressPercent}% Complete`
+            : "Syllabus, materials, tasks & doubts"
         }
-        showBack={false}
       />
 
+      <View style={styles.segmentWrap}>
+        {(
+          [
+            { key: "syllabus", label: "Syllabus" },
+            { key: "materials", label: "Materials" },
+            { key: "tasks", label: "Tasks" },
+            { key: "doubts", label: "Doubts" },
+          ] as const
+        ).map((item) => {
+          const active = tab === item.key;
+          return (
+            <AnimatedPressable
+              key={item.key}
+              onPress={() => setTab(item.key)}
+              style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+            >
+              <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                {item.label}
+              </Text>
+            </AnimatedPressable>
+          );
+        })}
+      </View>
+
       <ScrollView
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
-        scrollEventThrottle={16}
+        contentContainerStyle={styles.content}
         onScroll={scrollCtx?.onScroll}
+        scrollEventThrottle={16}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={() => void refetch()}
+            tintColor={colors.primary}
+          />
         }
       >
-        {/* 4 Single-Course Sub-Tabs */}
-        <View style={styles.tabRow}>
-          {(
-            [
-              { id: "syllabus", label: "Syllabus", icon: "play-circle-outline" },
-              { id: "materials", label: "Materials", icon: "document-text-outline" },
-              { id: "tasks", label: "Tasks", icon: "checkmark-done-outline" },
-              { id: "doubts", label: "Doubts", icon: "chatbubble-ellipses-outline" },
-            ] as const
-          ).map((t) => {
-            const active = tab === t.id;
-            return (
-              <AnimatedPressable
-                key={t.id}
-                onPress={() => setTab(t.id)}
-                containerStyle={{ flex: 1 }}
-                style={[styles.tabPill, active && styles.tabPillActive]}
-              >
-                <Ionicons
-                  name={t.icon}
-                  size={15}
-                  color={active ? "#FFFFFF" : colors.textSecondary}
-                />
-                <Text style={[styles.tabText, active && styles.tabTextActive]}>{t.label}</Text>
-              </AnimatedPressable>
-            );
-          })}
-        </View>
-
         {isLoading ? (
           <View style={{ gap: spacing.md }}>
-            <SkeletonCard height={120} />
-            <SkeletonCard height={120} />
+            <SkeletonCard />
+            <SkeletonCard />
           </View>
         ) : isError || !data ? (
           <ErrorState
@@ -184,177 +276,380 @@ export default function LearningScreen() {
             body="Open your enrolled courses or buy a course to view its syllabus."
           />
         ) : tab === "syllabus" ? (
-          chapters.length === 0 ? (
-            <EmptyState
-              title="No lessons published yet"
-              body="New video lectures for this course will appear here."
-            />
-          ) : (
-            <View style={{ gap: spacing.lg }}>
-              {chapters.map(([chapterName, lessons]) => (
-                <View key={chapterName} style={styles.chapterBox}>
-                  <Text style={styles.chapterTitle}>{chapterName}</Text>
-                  <View style={{ gap: spacing.sm }}>
-                    {lessons.map((lesson) => (
+          <View style={{ gap: spacing.md }}>
+            {!selectedChapter ? (
+              syllabusChapters.length === 0 ? (
+                <EmptyState
+                  title="No chapters published yet"
+                  body="Chapters added by your institute will appear here."
+                />
+              ) : (
+                syllabusChapters.map(([chName, lessons], idx) => {
+                  const doneCount = lessons.filter((l) => l.isCompleted).length;
+                  return (
+                    <FadeSlideIn key={chName} delay={idx * 40}>
                       <AnimatedPressable
-                        key={lesson.id}
                         onPress={() => {
-                          if (!lesson.isLocked) router.push(`/lessons/${lesson.id}`);
+                          setSelectedChapter(chName);
+                          setActiveLessonId(lessons[0]?.id ?? null);
                         }}
-                        style={styles.lessonRow}
+                        style={styles.card}
                       >
                         <View
                           style={[
-                            styles.lessonIcon,
+                            styles.matIcon,
                             {
-                              backgroundColor: lesson.isCompleted
-                                ? colors.successSoft
-                                : colors.primarySoft,
+                              backgroundColor: chName === "Others" ? "#FEF3C7" : colors.primarySoft,
                             },
                           ]}
                         >
                           <Ionicons
-                            name={
-                              lesson.isLocked
-                                ? "lock-closed"
-                                : lesson.isCompleted
-                                  ? "checkmark"
-                                  : "play"
-                            }
-                            size={16}
-                            color={
-                              lesson.isLocked
-                                ? colors.muted
-                                : lesson.isCompleted
-                                  ? colors.success
-                                  : colors.primary
-                            }
+                            name={chName === "Others" ? "sparkles" : "folder-open"}
+                            size={20}
+                            color={chName === "Others" ? "#D97706" : colors.primary}
                           />
                         </View>
                         <View style={{ flex: 1 }}>
-                          <Text style={styles.lessonTitle} numberOfLines={2}>
-                            {lesson.title}
+                          <Text style={styles.subjectTag}>
+                            {lessons[0]?.subjectName || "CHAPTER"}
                           </Text>
+                          <Text style={styles.lessonTitle}>{chName}</Text>
                           <Text style={styles.metaText}>
-                            {lesson.durationMinutes} min ·{" "}
-                            {new Date(lesson.createdAt).toLocaleDateString("en-IN")}
+                            {lessons.length} videos · {doneCount}/{lessons.length} completed
                           </Text>
                         </View>
-                        <StatusBadge
-                          label={lesson.isCompleted ? "Done" : lesson.isLocked ? "Locked" : "Watch"}
-                          tone={lesson.isCompleted ? "success" : "primary"}
-                        />
+                        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
                       </AnimatedPressable>
-                    ))}
+                    </FadeSlideIn>
+                  );
+                })
+              )
+            ) : (
+              <View style={{ gap: spacing.md }}>
+                <AnimatedPressable
+                  onPress={() => {
+                    setSelectedChapter(null);
+                    setActiveLessonId(null);
+                  }}
+                  style={styles.backBar}
+                >
+                  <Ionicons name="arrow-back" size={16} color={colors.primary} />
+                  <Text style={styles.backText}>All Chapters › {selectedChapter}</Text>
+                </AnimatedPressable>
+
+                {activeLesson ? (
+                  <View style={styles.playerWrap}>
+                    <View style={styles.playerBox}>
+                      {activeLesson.videoUrl && !activeLesson.isLocked ? (
+                        <InAppMediaDom
+                          mode="video"
+                          url={activeLesson.videoUrl}
+                          title={activeLesson.title}
+                        />
+                      ) : (
+                        <View style={styles.lockedVideoBox}>
+                          <Ionicons name="lock-closed" size={28} color="#94A3B8" />
+                          <Text style={styles.lockedVideoText}>
+                            {activeLesson.isLocked ? "Lesson Locked" : "No video available"}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <View style={styles.playerFooter}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.lessonTitle}>{activeLesson.title}</Text>
+                        <Text style={styles.metaText}>
+                          Ad-Free Player · {activeLesson.durationMinutes} min
+                        </Text>
+                      </View>
+                      {activeLesson.videoUrl ? (
+                        <AnimatedPressable
+                          onPress={() => void Linking.openURL(activeLesson.videoUrl!)}
+                          style={styles.castBtn}
+                        >
+                          <Ionicons name="tv-outline" size={16} color={colors.primary} />
+                          <Text style={styles.castBtnText}>Cast / Link</Text>
+                        </AnimatedPressable>
+                      ) : null}
+                    </View>
+
+                    {!activeLesson.isLocked ? (
+                      <AnimatedPressable
+                        onPress={() => completeMutation.mutate(activeLesson.id)}
+                        style={[
+                          styles.completeBtn,
+                          activeLesson.isCompleted && styles.completeBtnDone,
+                        ]}
+                      >
+                        <Ionicons
+                          name="checkmark-circle"
+                          size={18}
+                          color={activeLesson.isCompleted ? colors.success : "#FFFFFF"}
+                        />
+                        <Text
+                          style={[
+                            styles.completeBtnText,
+                            activeLesson.isCompleted && { color: colors.success },
+                          ]}
+                        >
+                          {activeLesson.isCompleted ? "Lesson Completed ✓" : "Mark Lesson Complete"}
+                        </Text>
+                      </AnimatedPressable>
+                    ) : null}
+                  </View>
+                ) : null}
+
+                {/* Multi-Video Tabs inside Chapter */}
+                <View style={styles.chapterBox}>
+                  <Text style={styles.chapterTitle}>
+                    Videos in {selectedChapter} ({chapterLessons.length})
+                  </Text>
+                  <View style={{ gap: spacing.sm }}>
+                    {chapterLessons.map((lesson, idx) => {
+                      const isPlaying = activeLesson?.id === lesson.id;
+                      return (
+                        <AnimatedPressable
+                          key={lesson.id}
+                          onPress={() => setActiveLessonId(lesson.id)}
+                          style={[styles.lessonRow, isPlaying && styles.lessonRowActive]}
+                        >
+                          <View
+                            style={[
+                              styles.lessonIcon,
+                              {
+                                backgroundColor: lesson.isCompleted
+                                  ? colors.successSoft
+                                  : colors.primarySoft,
+                              },
+                            ]}
+                          >
+                            <Ionicons
+                              name={
+                                lesson.isLocked
+                                  ? "lock-closed"
+                                  : lesson.isCompleted
+                                    ? "checkmark"
+                                    : "play"
+                              }
+                              size={16}
+                              color={
+                                lesson.isLocked
+                                  ? colors.muted
+                                  : lesson.isCompleted
+                                    ? colors.success
+                                    : colors.primary
+                              }
+                            />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.lessonTitle} numberOfLines={2}>
+                              Video {idx + 1}: {lesson.title}
+                            </Text>
+                            <Text style={styles.metaText}>{lesson.durationMinutes} min</Text>
+                          </View>
+                          <StatusBadge
+                            label={isPlaying ? "Playing" : lesson.isCompleted ? "Done" : "Play"}
+                            tone={
+                              isPlaying ? "primary" : lesson.isCompleted ? "success" : "primary"
+                            }
+                          />
+                        </AnimatedPressable>
+                      );
+                    })}
                   </View>
                 </View>
-              ))}
-            </View>
-          )
+
+                {/* Related Study Materials right below the Chapter Videos */}
+                <View style={styles.chapterBox}>
+                  <Text style={styles.chapterTitle}>Related Study Materials</Text>
+                  {relatedMaterials.length === 0 ? (
+                    <Text style={styles.metaText}>No materials linked to this chapter.</Text>
+                  ) : (
+                    <View style={{ gap: spacing.sm }}>
+                      {relatedMaterials.map((m) => (
+                        <AnimatedPressable
+                          key={m.id}
+                          onPress={() => setViewerMaterial(m)}
+                          style={styles.lessonRow}
+                        >
+                          <View style={styles.matIcon}>
+                            <Ionicons name="document-text" size={18} color={colors.primary} />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.lessonTitle}>{m.title}</Text>
+                            <Text style={styles.metaText}>
+                              {m.fileSizeLabel} · {m.allowDownload ? "Downloadable" : "View Only"}
+                            </Text>
+                          </View>
+                          <Ionicons name="eye-outline" size={18} color={colors.primary} />
+                        </AnimatedPressable>
+                      ))}
+                    </View>
+                  )}
+                </View>
+              </View>
+            )}
+          </View>
         ) : tab === "materials" ? (
           <View style={{ gap: spacing.md }}>
-            {data.materials.map((m, idx) => (
-              <FadeSlideIn key={m.id} delay={idx * 40}>
-                <AnimatedPressable
-                  onPress={() => void Linking.openURL(m.externalUrl)}
-                  style={styles.card}
-                >
-                  <View style={styles.rowBetween}>
-                    <View style={{ flex: 1, gap: 3 }}>
+            {matSubject ? (
+              <AnimatedPressable
+                onPress={() => {
+                  if (matChapter) setMatChapter(null);
+                  else setMatSubject(null);
+                }}
+                style={styles.backBar}
+              >
+                <Ionicons name="arrow-back" size={16} color={colors.primary} />
+                <Text style={styles.backText}>
+                  {matChapter ? `${matSubject} › ${matChapter}` : `Subjects › ${matSubject}`}
+                </Text>
+              </AnimatedPressable>
+            ) : null}
+
+            {!matSubject ? (
+              materialSubjects.length === 0 ? (
+                <EmptyState
+                  title="No materials yet"
+                  body="PDFs, images, PPTs and study notes will appear here."
+                />
+              ) : (
+                materialSubjects.map(([subName, items], idx) => (
+                  <FadeSlideIn key={subName} delay={idx * 40}>
+                    <AnimatedPressable
+                      onPress={() => {
+                        setMatSubject(subName);
+                        setMatChapter(null);
+                      }}
+                      style={styles.card}
+                    >
+                      <View
+                        style={[
+                          styles.matIcon,
+                          {
+                            backgroundColor: subName === "Others" ? "#FEF3C7" : colors.successSoft,
+                          },
+                        ]}
+                      >
+                        <Ionicons
+                          name="document-text"
+                          size={20}
+                          color={subName === "Others" ? "#D97706" : colors.success}
+                        />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.lessonTitle}>{subName}</Text>
+                        <Text style={styles.metaText}>{items.length} notes / PDFs / images</Text>
+                      </View>
+                      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                    </AnimatedPressable>
+                  </FadeSlideIn>
+                ))
+              )
+            ) : matSubject !== "Others" && materialChapters.length > 0 && !matChapter ? (
+              materialChapters.map(([chName, items], idx) => (
+                <FadeSlideIn key={chName} delay={idx * 40}>
+                  <AnimatedPressable onPress={() => setMatChapter(chName)} style={styles.card}>
+                    <View style={styles.matIcon}>
+                      <Ionicons name="folder-open" size={20} color={colors.primary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.lessonTitle}>{chName}</Text>
+                      <Text style={styles.metaText}>{items.length} items</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                  </AnimatedPressable>
+                </FadeSlideIn>
+              ))
+            ) : (
+              visibleMaterials.map((m, idx) => (
+                <FadeSlideIn key={m.id} delay={idx * 40}>
+                  <AnimatedPressable onPress={() => setViewerMaterial(m)} style={styles.card}>
+                    <View style={styles.matIcon}>
+                      <Ionicons
+                        name={m.blockScreenshots ? "shield-checkmark" : "document-text"}
+                        size={20}
+                        color={m.blockScreenshots ? "#DC2626" : colors.primary}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
                       <Text style={styles.lessonTitle}>{m.title}</Text>
                       <Text style={styles.metaText}>
                         {m.subjectName} · {m.fileSizeLabel}
+                        {!m.allowDownload ? " · View Only" : " · Downloadable"}
                       </Text>
                     </View>
-                    <View style={styles.downloadBadge}>
-                      <Ionicons name="download-outline" size={16} color={colors.primary} />
-                      <Text style={styles.downloadText}>Open PDF</Text>
-                    </View>
-                  </View>
-                </AnimatedPressable>
-              </FadeSlideIn>
-            ))}
-          </View>
-        ) : tab === "tasks" ? (
-          <View style={{ gap: spacing.md }}>
-            {data.assignments.length === 0 ? (
-              <EmptyState
-                title="No assignments yet"
-                body="Tasks for this course will appear here."
-              />
-            ) : (
-              data.assignments.map((a) => (
-                <View key={a.id} style={styles.card}>
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.lessonTitle}>{a.title}</Text>
-                    <StatusBadge
-                      label={a.status}
-                      tone={a.status === "pending" ? "warning" : "success"}
-                    />
-                  </View>
-                  <Text style={styles.metaText}>{a.dueDateLabel}</Text>
-                  <Text style={styles.bodyText}>{a.instructions}</Text>
-                  {a.status === "pending" ? (
-                    <View style={styles.inlineForm}>
-                      <TextInput
-                        value={submissionDraft[a.id] ?? ""}
-                        onChangeText={(t) =>
-                          setSubmissionDraft((prev) => ({ ...prev, [a.id]: t }))
-                        }
-                        placeholder="Paste solution link or notes..."
-                        style={styles.input}
-                      />
-                      <AnimatedPressable
-                        onPress={() => {
-                          const text = (submissionDraft[a.id] ?? "").trim();
-                          if (text) submitTask.mutate({ id: a.id, text });
-                        }}
-                        style={styles.submitBtn}
-                      >
-                        <Text style={styles.submitBtnText}>Submit</Text>
-                      </AnimatedPressable>
-                    </View>
-                  ) : null}
-                </View>
+                    <Ionicons name="eye-outline" size={18} color={colors.primary} />
+                  </AnimatedPressable>
+                </FadeSlideIn>
               ))
             )}
           </View>
+        ) : tab === "tasks" ? (
+          <View style={{ gap: spacing.md }}>
+            {data.assignments.map((a) => (
+              <View key={a.id} style={styles.chapterBox}>
+                <View style={styles.rowBetween}>
+                  <StatusBadge
+                    label={a.status.toUpperCase()}
+                    tone={a.status === "graded" ? "success" : "primary"}
+                  />
+                  <Text style={styles.metaText}>{a.dueDateLabel}</Text>
+                </View>
+                <Text style={[styles.lessonTitle, { marginTop: 8 }]}>{a.title}</Text>
+                <Text style={styles.metaText}>{a.instructions}</Text>
+                {a.status === "pending" ? (
+                  <View style={styles.submitRow}>
+                    <TextInput
+                      value={submissionDraft[a.id] ?? ""}
+                      onChangeText={(txt) => setSubmissionDraft((p) => ({ ...p, [a.id]: txt }))}
+                      placeholder="Paste link or solution summary..."
+                      placeholderTextColor={colors.muted}
+                      style={styles.input}
+                    />
+                    <AnimatedPressable
+                      onPress={() => {
+                        const val = submissionDraft[a.id]?.trim();
+                        if (val) submitTask.mutate({ id: a.id, text: val });
+                      }}
+                      style={styles.sendBtn}
+                    >
+                      <Text style={styles.sendText}>Submit</Text>
+                    </AnimatedPressable>
+                  </View>
+                ) : null}
+              </View>
+            ))}
+          </View>
         ) : (
           <View style={{ gap: spacing.md }}>
-            <View style={styles.card}>
-              <Text style={styles.lessonTitle}>Ask a Doubt</Text>
-              <TextInput
-                value={doubtText}
-                onChangeText={setDoubtText}
-                placeholder={`Ask a question about ${data.course.title}...`}
-                multiline
-                style={[styles.input, { minHeight: 72, textAlignVertical: "top" }]}
-              />
-              <AnimatedPressable
-                onPress={() => {
-                  if (doubtText.trim().length >= 3) askDoubt.mutate();
-                }}
-                style={styles.submitBtn}
-              >
-                <Text style={styles.submitBtnText}>
-                  {askDoubt.isPending ? "Posting..." : "Post Doubt"}
-                </Text>
-              </AnimatedPressable>
+            <View style={styles.chapterBox}>
+              <Text style={styles.chapterTitle}>Ask a doubt about {data.course.title}</Text>
+              <View style={styles.submitRow}>
+                <TextInput
+                  value={doubtText}
+                  onChangeText={setDoubtText}
+                  placeholder="Write your doubt..."
+                  placeholderTextColor={colors.muted}
+                  style={styles.input}
+                />
+                <AnimatedPressable
+                  onPress={() => {
+                    if (doubtText.trim().length >= 5) askDoubt.mutate();
+                  }}
+                  style={styles.sendBtn}
+                >
+                  <Text style={styles.sendText}>Ask</Text>
+                </AnimatedPressable>
+              </View>
             </View>
-
             {data.doubts.map((d) => (
-              <View key={d.id} style={styles.card}>
-                <View style={styles.rowBetween}>
-                  <Text style={styles.metaText}>{d.chapterName}</Text>
-                  <StatusBadge
-                    label={d.status}
-                    tone={d.status === "answered" ? "success" : "warning"}
-                  />
-                </View>
-                <Text style={styles.lessonTitle}>{d.question}</Text>
+              <View key={d.id} style={styles.chapterBox}>
+                <StatusBadge label={d.status.toUpperCase()} tone="primary" />
+                <Text style={[styles.lessonTitle, { marginTop: 8 }]}>{d.question}</Text>
                 {d.teacherReply ? (
-                  <Text style={[styles.bodyText, { color: colors.success }]}>
-                    Reply: {d.teacherReply}
+                  <Text style={[styles.metaText, { marginTop: 6, color: colors.text }]}>
+                    Faculty: {d.teacherReply}
                   </Text>
                 ) : null}
               </View>
@@ -362,47 +657,183 @@ export default function LearningScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* In-App Universal PDF / Image / PPT / Google Drive Reader Modal */}
+      <Modal
+        visible={Boolean(viewerMaterial)}
+        animationType="slide"
+        onRequestClose={() => setViewerMaterial(null)}
+      >
+        <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
+          <View style={styles.readerHeader}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.lessonTitle} numberOfLines={1}>
+                {viewerMaterial?.title}
+              </Text>
+              <Text style={styles.metaText}>
+                {viewerMaterial?.subjectName} · {viewerMaterial?.fileSizeLabel}
+              </Text>
+            </View>
+            <AnimatedPressable onPress={() => setViewerMaterial(null)} style={styles.closeBtn}>
+              <Ionicons name="close" size={20} color={colors.text} />
+            </AnimatedPressable>
+          </View>
+
+          {viewerMaterial?.blockScreenshots ? (
+            <View style={styles.protectBanner}>
+              <Ionicons name="shield-checkmark" size={16} color="#DC2626" />
+              <Text style={styles.protectText}>
+                Screenshot & Copy Protection Active (View Only)
+              </Text>
+            </View>
+          ) : null}
+
+          <View
+            style={{ flex: 1, margin: spacing.md, borderRadius: radius.md, overflow: "hidden" }}
+          >
+            {viewerMaterial ? (
+              <InAppMediaDom
+                mode="document"
+                url={viewerMaterial.externalUrl}
+                title={viewerMaterial.title}
+                fileType={viewerMaterial.fileType}
+                blockScreenshots={viewerMaterial.blockScreenshots}
+              />
+            ) : null}
+          </View>
+
+          <View style={styles.readerFooter}>
+            {viewerMaterial?.allowDownload ? (
+              <AnimatedPressable
+                onPress={() => {
+                  if (viewerMaterial) void Linking.openURL(viewerMaterial.externalUrl);
+                }}
+                style={[styles.sendBtn, { flex: 1, alignItems: "center" }]}
+              >
+                <Text style={styles.sendText}>Download / Save File</Text>
+              </AnimatedPressable>
+            ) : (
+              <AnimatedPressable
+                onPress={() =>
+                  Alert.alert(
+                    "View Only",
+                    "Downloading is disabled by your institute for this study material.",
+                  )
+                }
+                style={[styles.segmentBtn, { borderWidth: 1, borderColor: colors.border }]}
+              >
+                <Text style={styles.segmentText}>View Only (Download Disabled)</Text>
+              </AnimatedPressable>
+            )}
+          </View>
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.canvas },
-  scroll: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 110 },
-  tabRow: { flexDirection: "row", gap: 6 },
-  tabPill: {
+  safe: { flex: 1, backgroundColor: colors.canvas },
+  segmentWrap: {
+    flexDirection: "row",
+    marginHorizontal: spacing.xl,
+    marginBottom: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 4,
+  },
+  segmentBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: radius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  segmentBtnActive: { backgroundColor: colors.primary },
+  segmentText: { fontSize: 12, fontWeight: "700", color: colors.textSecondary },
+  segmentTextActive: { color: "#FFFFFF" },
+  content: { padding: spacing.xl, paddingBottom: 120, gap: spacing.md },
+  backBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  backText: { fontSize: 13, fontWeight: "700", color: colors.primary },
+  subjectTag: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: colors.primary,
+    textTransform: "uppercase",
+  },
+  playerWrap: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: "hidden",
+    ...cardShadow,
+  },
+  playerBox: { width: "100%", height: 220, backgroundColor: "#000000" },
+  lockedVideoBox: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8 },
+  lockedVideoText: { color: "#CBD5E1", fontSize: 13, fontWeight: "600" },
+  playerFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    padding: spacing.lg,
+  },
+  castBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: colors.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: radius.sm,
+  },
+  castBtnText: { fontSize: 12, fontWeight: "700", color: colors.primary },
+  completeBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 5,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.full,
-    paddingVertical: 9,
-    paddingHorizontal: 6,
+    gap: 6,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
+    backgroundColor: colors.primary,
+    paddingVertical: 11,
+    borderRadius: radius.md,
   },
-  tabPillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  tabText: { fontSize: 11.5, fontWeight: "700", color: colors.textSecondary },
-  tabTextActive: { color: "#FFFFFF" },
+  completeBtnDone: { backgroundColor: colors.successSoft },
+  completeBtnText: { color: "#FFFFFF", fontSize: 13, fontWeight: "700" },
   chapterBox: {
     backgroundColor: colors.surface,
-    borderRadius: radius.xl,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.lg,
-    gap: spacing.md,
     ...cardShadow,
   },
-  chapterTitle: { fontSize: 15, fontWeight: "800", color: colors.text },
+  chapterTitle: { fontSize: 15, fontWeight: "800", color: colors.text, marginBottom: spacing.md },
   lessonRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    backgroundColor: colors.surfaceSubtle,
-    borderRadius: radius.md,
-    padding: 12,
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: 6,
+    borderRadius: radius.sm,
+    borderTopWidth: 1,
+    borderTopColor: "#F1F5F9",
   },
+  lessonRowActive: { backgroundColor: colors.primarySoft },
   lessonIcon: {
     width: 34,
     height: 34,
@@ -412,45 +843,79 @@ const styles = StyleSheet.create({
   },
   lessonTitle: { fontSize: 14, fontWeight: "700", color: colors.text },
   metaText: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  bodyText: { fontSize: 13, color: colors.textSecondary, lineHeight: 19 },
   card: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
     backgroundColor: colors.surface,
-    borderRadius: radius.xl,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.lg,
-    gap: 10,
     ...cardShadow,
   },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
-  downloadBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
+  matIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
     backgroundColor: colors.primarySoft,
-    borderRadius: radius.full,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  downloadText: { fontSize: 11.5, fontWeight: "700", color: colors.primary },
-  inlineForm: { flexDirection: "row", gap: 8, alignItems: "center" },
+  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  submitRow: { flexDirection: "row", gap: 8, marginTop: 10 },
   input: {
     flex: 1,
-    backgroundColor: colors.surfaceSubtle,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,
     paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 13,
+    paddingVertical: 8,
     color: colors.text,
+    backgroundColor: colors.canvas,
   },
-  submitBtn: {
+  sendBtn: {
     backgroundColor: colors.primary,
     borderRadius: radius.md,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    alignItems: "center",
+    justifyContent: "center",
   },
-  submitBtnText: { color: "#FFFFFF", fontSize: 12.5, fontWeight: "700" },
+  sendText: { color: "#FFFFFF", fontSize: 12, fontWeight: "700" },
+  readerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.md,
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: colors.surfaceSubtle,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  readerFooter: {
+    flexDirection: "row",
+    padding: spacing.lg,
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  protectBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginHorizontal: spacing.md,
+    marginTop: spacing.sm,
+    padding: 10,
+    borderRadius: radius.md,
+    backgroundColor: "#FEF2F2",
+  },
+  protectText: { flex: 1, fontSize: 12, fontWeight: "700", color: "#B91C1C" },
 });

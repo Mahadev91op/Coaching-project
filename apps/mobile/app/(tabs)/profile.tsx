@@ -59,17 +59,83 @@ const MENU_ITEMS: Array<{
     | "/privacy"
     | "/login";
 }> = [
-  { label: "My Enrolled Courses", sub: "Receipts & course switcher", icon: "book-outline", tint: "#155EEF", route: "/my-courses" },
-  { label: "Explore More Courses", sub: "Browse catalog & batches", icon: "compass-outline", tint: "#079455", route: "/explore" },
-  { label: "Add / Verify Email (OTP)", sub: "Link email for OTP login", icon: "mail-outline", tint: "#6938EF", route: "/add-email" },
-  { label: "Performance & Certificates", sub: "Test accuracy & badges", icon: "trophy-outline", tint: "#DC6803", route: "/performance" },
-  { label: "Fees & Payment History", sub: "Invoices & receipts", icon: "card-outline", tint: "#D92D20", route: "/fees" },
-  { label: "Attendance Overview", sub: "Daily logs & percentage", icon: "calendar-outline", tint: "#079455", route: "/attendance" },
-  { label: "Class Timetable", sub: "Weekly schedule", icon: "time-outline", tint: "#155EEF", route: "/timetable" },
-  { label: "Help & Support Tickets", sub: "Raise or track issues", icon: "help-buoy-outline", tint: "#334155", route: "/support" },
-  { label: "Terms of Service", sub: "Platform usage terms", icon: "document-text-outline", tint: "#64748B", route: "/terms" },
-  { label: "Privacy Policy", sub: "Data protection policy", icon: "shield-checkmark-outline", tint: "#64748B", route: "/privacy" },
-  { label: "Sign out", sub: "Switch or exit account", icon: "log-out-outline", tint: "#D92D20", route: "/login" },
+  {
+    label: "My Enrolled Courses",
+    sub: "Receipts & course switcher",
+    icon: "book-outline",
+    tint: "#155EEF",
+    route: "/my-courses",
+  },
+  {
+    label: "Explore More Courses",
+    sub: "Browse catalog & batches",
+    icon: "compass-outline",
+    tint: "#079455",
+    route: "/explore",
+  },
+  {
+    label: "Add / Verify Email (OTP)",
+    sub: "Link email for OTP login",
+    icon: "mail-outline",
+    tint: "#6938EF",
+    route: "/add-email",
+  },
+  {
+    label: "Performance & Certificates",
+    sub: "Test accuracy & badges",
+    icon: "trophy-outline",
+    tint: "#DC6803",
+    route: "/performance",
+  },
+  {
+    label: "Fees & Payment History",
+    sub: "Invoices & receipts",
+    icon: "card-outline",
+    tint: "#D92D20",
+    route: "/fees",
+  },
+  {
+    label: "Attendance Overview",
+    sub: "Daily logs & percentage",
+    icon: "calendar-outline",
+    tint: "#079455",
+    route: "/attendance",
+  },
+  {
+    label: "Class Timetable",
+    sub: "Weekly schedule",
+    icon: "time-outline",
+    tint: "#155EEF",
+    route: "/timetable",
+  },
+  {
+    label: "Help & Support Tickets",
+    sub: "Raise or track issues",
+    icon: "help-buoy-outline",
+    tint: "#334155",
+    route: "/support",
+  },
+  {
+    label: "Terms of Service",
+    sub: "Platform usage terms",
+    icon: "document-text-outline",
+    tint: "#64748B",
+    route: "/terms",
+  },
+  {
+    label: "Privacy Policy",
+    sub: "Data protection policy",
+    icon: "shield-checkmark-outline",
+    tint: "#64748B",
+    route: "/privacy",
+  },
+  {
+    label: "Sign out",
+    sub: "Switch or exit account",
+    icon: "log-out-outline",
+    tint: "#D92D20",
+    route: "/login",
+  },
 ];
 
 /**
@@ -363,12 +429,7 @@ export default function ProfileScreen() {
                         containerStyle={{ flex: 1 }}
                         style={[styles.langPill, language === lang && styles.langActive]}
                       >
-                        <Text
-                          style={[
-                            styles.langText,
-                            language === lang && { color: "#FFFFFF" },
-                          ]}
-                        >
+                        <Text style={[styles.langText, language === lang && { color: "#FFFFFF" }]}>
                           {lang}
                         </Text>
                       </AnimatedPressable>
@@ -395,10 +456,7 @@ export default function ProfileScreen() {
                         {updateMutation.isPending ? "Saving..." : "Save to Database"}
                       </Text>
                     </AnimatedPressable>
-                    <AnimatedPressable
-                      onPress={() => setEditing(false)}
-                      style={styles.cancelBtn}
-                    >
+                    <AnimatedPressable onPress={() => setEditing(false)} style={styles.cancelBtn}>
                       <Text style={styles.cancelText}>Cancel</Text>
                     </AnimatedPressable>
                   </View>
@@ -636,7 +694,13 @@ const styles = StyleSheet.create({
   infoList: { gap: 10, marginTop: 4 },
   infoRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
   infoKey: { fontSize: 13, color: colors.muted, fontWeight: "500" },
-  infoVal: { fontSize: 13, color: colors.text, fontWeight: "600", flexShrink: 1, textAlign: "right" },
+  infoVal: {
+    fontSize: 13,
+    color: colors.text,
+    fontWeight: "600",
+    flexShrink: 1,
+    textAlign: "right",
+  },
   notifCard: {
     flexDirection: "row",
     alignItems: "center",
