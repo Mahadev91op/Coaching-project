@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -40,6 +40,7 @@ interface StudentDashboardPayload {
     suspended: number;
     dropped: number;
   };
+  courses?: Array<{ id: string; title: string }>;
   batchBreakdown: Array<{ batchName: string; count: number; activeCount: number }>;
   courseBreakdown: Array<{ courseId: string; title: string; enrolledCount: number }>;
   genderBreakdown: Array<{ gender: string; count: number }>;
@@ -121,11 +122,6 @@ export default function AdminStudentsPage() {
   const [mailSubject, setMailSubject] = useState("");
   const [mailBody, setMailBody] = useState("");
 
-  const { data: overview, isFetching: overviewFetching } = useQuery({
-    queryKey: ["admin-overview"],
-    queryFn: () => adminApi<AdminOverviewPayload>("/api/v1/admin/overview"),
-  });
-
   const { data: pagedStudents, isFetching: listFetching } = useQuery({
     queryKey: ["admin-students-list", page, search, statusFilter, courseFilter],
     queryFn: () => {
@@ -145,13 +141,31 @@ export default function AdminStudentsPage() {
     queryFn: () => adminApi<StudentDashboardPayload>("/api/v1/admin/students/dashboard"),
   });
 
+  const coursesList = dashboard?.courses ?? [];
+  const overviewFetching = false;
+
   const refreshAll = async () => {
     await Promise.all([
-      qc.invalidateQueries({ queryKey: ["admin-overview"] }),
       qc.invalidateQueries({ queryKey: ["admin-students-list"] }),
       qc.invalidateQueries({ queryKey: ["admin-students-dashboard"] }),
     ]);
   };
+
+  const quickStatusMut = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: StudentStatus }) =>
+      adminApi<{ emailSent?: boolean }>(`/api/v1/admin/students/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status, notifyStudent: true }),
+      }),
+    onSuccess: async (res, vars) => {
+      setErrorMsg(null);
+      setNotice(
+        `Status updated to ${vars.status.toUpperCase()}!${res.emailSent ? " Email sent to student." : ""}`,
+      );
+      await refreshAll();
+    },
+    onError: (err) => setErrorMsg(err instanceof Error ? err.message : "Status update failed."),
+  });
 
   const addStudent = useMutation({
     mutationFn: async () => {
@@ -283,14 +297,14 @@ export default function AdminStudentsPage() {
   };
 
   const counts = dashboard?.counts ?? {
-    total: overview?.students.length ?? 0,
-    active: (overview?.students ?? []).filter((s) => s.status === "active").length,
-    inactive: (overview?.students ?? []).filter((s) => s.status === "inactive").length,
+    total: 0,
+    active: 0,
+    inactive: 0,
     newAdmissions: 0,
-    pending: (overview?.students ?? []).filter((s) => s.status === "pending").length,
-    completed: (overview?.students ?? []).filter((s) => s.status === "completed").length,
-    suspended: (overview?.students ?? []).filter((s) => s.status === "suspended").length,
-    dropped: (overview?.students ?? []).filter((s) => s.status === "dropped").length,
+    pending: 0,
+    completed: 0,
+    suspended: 0,
+    dropped: 0,
   };
 
   const kpiCards = [
@@ -398,7 +412,7 @@ export default function AdminStudentsPage() {
                 onClick={() => {
                   if (filterable) setStatusFilter(card.key);
                 }}
-                className={`rounded-2xl border bg-white p-4 text-left transition-all ${
+                className={`cursor-pointer rounded-2xl border bg-white p-4 text-left transition-all duration-150 active:scale-[0.97] ${
                   selected
                     ? "border-[#2563EB] ring-2 ring-blue-100"
                     : "border-slate-200 hover:border-slate-300"
@@ -571,7 +585,7 @@ export default function AdminStudentsPage() {
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-[#2563EB] focus:bg-white"
               >
                 <option value="">No Course Yet</option>
-                {(overview?.courses ?? []).map((c) => (
+                {coursesList.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.title}
                   </option>
@@ -700,7 +714,7 @@ export default function AdminStudentsPage() {
                 className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700"
               >
                 <option value="all">All Courses</option>
-                {(overview?.courses ?? []).map((c) => (
+                {coursesList.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.title}
                   </option>
@@ -758,13 +772,28 @@ export default function AdminStudentsPage() {
                       </p>
                     </td>
                     <td className="px-4 py-3.5">
-                      <span
-                        className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase ${
-                          STATUS_BADGE[s.status] ?? STATUS_BADGE.inactive
-                        }`}
-                      >
-                        {s.status}
-                      </span>
+                      <div className="flex flex-col items-start gap-1.5">
+                        <span
+                          className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase ${
+                            STATUS_BADGE[s.status] ?? STATUS_BADGE.inactive
+                          }`}
+                        >
+                          {s.status}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={quickStatusMut.isPending}
+                          onClick={() =>
+                            quickStatusMut.mutate({
+                              id: s.id,
+                              status: s.status === "active" ? "inactive" : "active",
+                            })
+                          }
+                          className="cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-600 transition-all hover:border-[#2563EB] hover:text-[#2563EB] active:scale-95 disabled:opacity-50"
+                        >
+                          {s.status === "active" ? "Deactivate" : "Activate"}
+                        </button>
+                      </div>
                     </td>
                     <td className="px-4 py-3.5 text-xs text-slate-500">
                       {s.lastLoginAt
@@ -780,7 +809,7 @@ export default function AdminStudentsPage() {
                       <div className="inline-flex flex-wrap justify-end gap-1.5">
                         <Link
                           href={`/students/${s.id}`}
-                          className="rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-600 hover:bg-indigo-100"
+                          className="rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-600 transition-all hover:bg-indigo-100 active:scale-95"
                         >
                           360° Profile
                         </Link>
@@ -794,7 +823,7 @@ export default function AdminStudentsPage() {
                             setEditStatus((s.status as StudentStatus) ?? "active");
                             setEditActiveDate(s.createdAt.slice(0, 10));
                           }}
-                          className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                          className="cursor-pointer rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-all hover:bg-slate-100 active:scale-95"
                         >
                           Manage
                         </button>
@@ -804,7 +833,7 @@ export default function AdminStudentsPage() {
                             setPwStudent({ id: s.id, fullName: s.fullName });
                             setNewPassword("");
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-bold text-[#2563EB] hover:bg-blue-100"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-bold text-[#2563EB] transition-all hover:bg-blue-100 active:scale-95"
                         >
                           <KeyRound className="h-3.5 w-3.5" />
                           Password
@@ -816,7 +845,7 @@ export default function AdminStudentsPage() {
                             setMailSubject("");
                             setMailBody("");
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-all hover:bg-slate-200 active:scale-95"
                         >
                           <Mail className="h-3.5 w-3.5" />
                           Email
@@ -868,21 +897,26 @@ export default function AdminStudentsPage() {
             <p className="mt-1 text-xs text-slate-500">
               Admin power: updates password in Neon DB without OTP and sends an email alert.
             </p>
-            <div className="relative mt-4">
-              <input
-                type={showModalPw ? "text" : "password"}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Enter new password (min 6 chars)"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-4 pr-10 text-sm outline-none focus:border-[#2563EB]"
-              />
-              <button
-                type="button"
-                onClick={() => setShowModalPw((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-              >
-                {showModalPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
+            <div className="mt-4">
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
+                New Password (min 6 chars) *
+              </label>
+              <div className="relative">
+                <input
+                  type={showModalPw ? "text" : "password"}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Enter new password"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-4 pr-10 text-sm outline-none focus:border-[#2563EB]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowModalPw((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                >
+                  {showModalPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
             {setPasswordMut.isError ? (
               <p className="mt-2 text-xs font-semibold text-rose-600">
@@ -942,28 +976,34 @@ export default function AdminStudentsPage() {
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <select
-                  value={editGender}
-                  onChange={(e) => setEditGender(e.target.value as StudentGender)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
-                >
-                  <option value="male">Male</option>
-                  <option value="female">Female</option>
-                  <option value="other">Other</option>
-                  <option value="unspecified">Unspecified</option>
-                </select>
-                <select
-                  value={editStatus}
-                  onChange={(e) => setEditStatus(e.target.value as StudentStatus)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
-                >
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                  <option value="pending">Pending</option>
-                  <option value="completed">Completed</option>
-                  <option value="suspended">Suspended</option>
-                  <option value="dropped">Dropped</option>
-                </select>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">Gender</label>
+                  <select
+                    value={editGender}
+                    onChange={(e) => setEditGender(e.target.value as StudentGender)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
+                  >
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                    <option value="unspecified">Unspecified</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">Status</label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value as StudentStatus)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm"
+                  >
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                    <option value="pending">Pending</option>
+                    <option value="completed">Completed</option>
+                    <option value="suspended">Suspended</option>
+                    <option value="dropped">Dropped</option>
+                  </select>
+                </div>
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">
@@ -976,18 +1016,23 @@ export default function AdminStudentsPage() {
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
                 />
               </div>
-              <select
-                value={enrollCourseId}
-                onChange={(e) => setEnrollCourseId(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
-              >
-                <option value="">Assign / Enroll in Course (Optional)</option>
-                {(overview?.courses ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title}
-                  </option>
-                ))}
-              </select>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Enroll in Course (Optional)
+                </label>
+                <select
+                  value={enrollCourseId}
+                  onChange={(e) => setEnrollCourseId(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
+                >
+                  <option value="">No Additional Course</option>
+                  {coursesList.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
             <div className="mt-5 flex justify-end gap-2">
               <button
@@ -1019,19 +1064,29 @@ export default function AdminStudentsPage() {
             </h3>
             <p className="mt-1 text-xs text-slate-500">To: {mailStudent.email}</p>
             <div className="mt-4 space-y-3">
-              <input
-                value={mailSubject}
-                onChange={(e) => setMailSubject(e.target.value)}
-                placeholder="Email Subject *"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
-              />
-              <textarea
-                value={mailBody}
-                onChange={(e) => setMailBody(e.target.value)}
-                placeholder="Write important message for the student..."
-                rows={4}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
-              />
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Email Subject *
+                </label>
+                <input
+                  value={mailSubject}
+                  onChange={(e) => setMailSubject(e.target.value)}
+                  placeholder="Enter subject"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Message *
+                </label>
+                <textarea
+                  value={mailBody}
+                  onChange={(e) => setMailBody(e.target.value)}
+                  placeholder="Write important message for the student..."
+                  rows={4}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm"
+                />
+              </div>
             </div>
             <div className="mt-5 flex justify-end gap-2">
               <button

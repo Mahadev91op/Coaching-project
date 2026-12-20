@@ -331,7 +331,7 @@ export function createAdminErpRoutes(): Hono {
       success: true,
       data: {
         counts,
-        batchBreakdown,
+        courses,
         courseBreakdown,
         genderBreakdown,
         monthlyAdmissions,
