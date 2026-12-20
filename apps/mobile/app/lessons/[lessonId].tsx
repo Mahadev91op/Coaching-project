@@ -1,10 +1,10 @@
 import React, { useState } from "react";
-import { Alert, Linking, Modal, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import InAppMediaDom from "../../components/InAppMediaDom";
+import InAppMediaViewer from "../../components/InAppMediaViewer";
 import { AnimatedPressable, FadeSlideIn, SkeletonCard } from "../../components/Motion";
 import { ErrorState, ScreenHeader, StatusBadge } from "../../components/UI";
 import { apiRequest } from "../../lib/api";
@@ -42,6 +42,7 @@ export default function LessonDetailScreen() {
   const [viewerMaterial, setViewerMaterial] = useState<
     LessonDetailPayload["materials"][number] | null
   >(null);
+  const [fullscreenVideo, setFullscreenVideo] = useState(false);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["student-lesson", lessonId],
@@ -86,7 +87,7 @@ export default function LessonDetailScreen() {
                       overflow: "hidden",
                     }}
                   >
-                    <InAppMediaDom
+                    <InAppMediaViewer
                       mode="video"
                       url={data.lesson.videoUrl}
                       title={data.lesson.title}
@@ -96,7 +97,12 @@ export default function LessonDetailScreen() {
                   <Ionicons name="play-circle" size={56} color="#FFFFFF" />
                 )}
                 <View style={{ flexDirection: "row", gap: 10, marginTop: spacing.md }}>
-                  <AnimatedPressable
+                  {data.lesson.videoUrl ? (
+                    <Pressable onPress={() => setFullscreenVideo(true)} style={styles.watchBtn}>
+                      <Text style={styles.watchBtnText}>Fullscreen</Text>
+                    </Pressable>
+                  ) : null}
+                  <Pressable
                     onPress={() => {
                       if (data.lesson.videoUrl) {
                         void Linking.openURL(data.lesson.videoUrl);
@@ -104,8 +110,8 @@ export default function LessonDetailScreen() {
                     }}
                     style={styles.watchBtn}
                   >
-                    <Text style={styles.watchBtnText}>Cast / External Player</Text>
-                  </AnimatedPressable>
+                    <Text style={styles.watchBtnText}>Open External</Text>
+                  </Pressable>
                 </View>
               </View>
             </FadeSlideIn>
@@ -162,24 +168,48 @@ export default function LessonDetailScreen() {
       </ScrollView>
 
       <Modal
+        visible={fullscreenVideo}
+        animationType="fade"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setFullscreenVideo(false)}
+      >
+        <SafeAreaView style={{ flex: 1, backgroundColor: "#000000" }} edges={["top", "bottom"]}>
+          <View style={[styles.rowBetween, { padding: spacing.lg, backgroundColor: "#0B1120" }]}>
+            <Text style={[styles.matTitle, { flex: 1, color: "#FFFFFF" }]} numberOfLines={1}>
+              {data?.lesson.title}
+            </Text>
+            <Pressable onPress={() => setFullscreenVideo(false)} style={{ padding: 6 }}>
+              <Ionicons name="close" size={24} color="#FFFFFF" />
+            </Pressable>
+          </View>
+          <View style={{ flex: 1 }}>
+            {data?.lesson.videoUrl ? (
+              <InAppMediaViewer mode="video" url={data.lesson.videoUrl} title={data.lesson.title} />
+            ) : null}
+          </View>
+        </SafeAreaView>
+      </Modal>
+
+      <Modal
         visible={Boolean(viewerMaterial)}
         animationType="slide"
+        presentationStyle="fullScreen"
         onRequestClose={() => setViewerMaterial(null)}
       >
-        <SafeAreaView style={styles.root}>
+        <SafeAreaView style={styles.root} edges={["top", "bottom"]}>
           <View
             style={[styles.rowBetween, { padding: spacing.lg, backgroundColor: colors.surface }]}
           >
             <Text style={[styles.matTitle, { flex: 1 }]} numberOfLines={1}>
               {viewerMaterial?.title}
             </Text>
-            <AnimatedPressable onPress={() => setViewerMaterial(null)}>
+            <Pressable onPress={() => setViewerMaterial(null)} style={{ padding: 6 }}>
               <Ionicons name="close" size={22} color={colors.text} />
-            </AnimatedPressable>
+            </Pressable>
           </View>
-          <View style={{ flex: 1, margin: spacing.md }}>
+          <View style={{ flex: 1 }}>
             {viewerMaterial ? (
-              <InAppMediaDom
+              <InAppMediaViewer
                 mode="document"
                 url={viewerMaterial.externalUrl}
                 title={viewerMaterial.title}

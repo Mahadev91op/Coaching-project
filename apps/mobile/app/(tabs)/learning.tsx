@@ -3,6 +3,7 @@ import {
   Alert,
   Linking,
   Modal,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -13,7 +14,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaView } from "react-native-safe-area-context";
-import InAppMediaDom from "../../components/InAppMediaDom";
+import InAppMediaViewer from "../../components/InAppMediaViewer";
 import { AnimatedPressable, FadeSlideIn, SkeletonCard } from "../../components/Motion";
 import { EmptyState, ErrorState, ScreenHeader, StatusBadge } from "../../components/UI";
 import { apiRequest, getActiveCourseId } from "../../lib/api";
@@ -83,6 +84,7 @@ export default function LearningScreen() {
   // Direct Chapter Syllabus Flow: Chapters -> In-App Player + Multi-Video Tabs + Related Materials
   const [selectedChapter, setSelectedChapter] = useState<string | null>(null);
   const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
+  const [fullscreenVideo, setFullscreenVideo] = useState(false);
 
   // Materials Flow: Subjects -> Chapters -> In-App Universal Reader
   const [matSubject, setMatSubject] = useState<string | null>(null);
@@ -235,15 +237,22 @@ export default function LearningScreen() {
         ).map((item) => {
           const active = tab === item.key;
           return (
-            <AnimatedPressable
+            <Pressable
               key={item.key}
               onPress={() => setTab(item.key)}
-              style={[styles.segmentBtn, active && styles.segmentBtnActive]}
+              style={({ pressed }) => [
+                styles.segmentBtn,
+                active && styles.segmentBtnActive,
+                pressed && { opacity: 0.85 },
+              ]}
             >
-              <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+              <Text
+                numberOfLines={1}
+                style={[styles.segmentText, active && styles.segmentTextActive]}
+              >
                 {item.label}
               </Text>
-            </AnimatedPressable>
+            </Pressable>
           );
         })}
       </View>
@@ -338,65 +347,92 @@ export default function LearningScreen() {
                 </AnimatedPressable>
 
                 {activeLesson ? (
-                  <View style={styles.playerWrap}>
-                    <View style={styles.playerBox}>
-                      {activeLesson.videoUrl && !activeLesson.isLocked ? (
-                        <InAppMediaDom
-                          mode="video"
-                          url={activeLesson.videoUrl}
-                          title={activeLesson.title}
-                        />
-                      ) : (
-                        <View style={styles.lockedVideoBox}>
-                          <Ionicons name="lock-closed" size={28} color="#94A3B8" />
-                          <Text style={styles.lockedVideoText}>
-                            {activeLesson.isLocked ? "Lesson Locked" : "No video available"}
+                  <>
+                    <View style={styles.playerWrap}>
+                      <View style={styles.playerBox}>
+                        {activeLesson.videoUrl ? (
+                          <InAppMediaViewer
+                            mode="video"
+                            url={activeLesson.videoUrl}
+                            title={activeLesson.title}
+                          />
+                        ) : (
+                          <View style={styles.lockedVideoBox}>
+                            <Ionicons name="videocam-off-outline" size={28} color="#94A3B8" />
+                            <Text style={styles.lockedVideoText}>No video available</Text>
+                          </View>
+                        )}
+                      </View>
+                      <View style={styles.playerFooter}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.lessonTitle}>{activeLesson.title}</Text>
+                          <Text style={styles.metaText}>
+                            Ad-Free Player · {activeLesson.durationMinutes} min
                           </Text>
                         </View>
-                      )}
-                    </View>
-                    <View style={styles.playerFooter}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.lessonTitle}>{activeLesson.title}</Text>
-                        <Text style={styles.metaText}>
-                          Ad-Free Player · {activeLesson.durationMinutes} min
-                        </Text>
+                        {activeLesson.videoUrl ? (
+                          <View style={styles.playerActions}>
+                            <Pressable
+                              onPress={() => setFullscreenVideo(true)}
+                              style={styles.castBtn}
+                            >
+                              <Ionicons name="expand-outline" size={16} color={colors.primary} />
+                              <Text style={styles.castBtnText}>Fullscreen</Text>
+                            </Pressable>
+                            <Pressable
+                              onPress={() => void Linking.openURL(activeLesson.videoUrl!)}
+                              style={styles.castBtn}
+                            >
+                              <Ionicons name="tv-outline" size={16} color={colors.primary} />
+                              <Text style={styles.castBtnText}>Cast</Text>
+                            </Pressable>
+                          </View>
+                        ) : null}
                       </View>
-                      {activeLesson.videoUrl ? (
-                        <AnimatedPressable
-                          onPress={() => void Linking.openURL(activeLesson.videoUrl!)}
-                          style={styles.castBtn}
-                        >
-                          <Ionicons name="tv-outline" size={16} color={colors.primary} />
-                          <Text style={styles.castBtnText}>Cast / Link</Text>
-                        </AnimatedPressable>
-                      ) : null}
-                    </View>
 
-                    {!activeLesson.isLocked ? (
-                      <AnimatedPressable
-                        onPress={() => completeMutation.mutate(activeLesson.id)}
-                        style={[
-                          styles.completeBtn,
-                          activeLesson.isCompleted && styles.completeBtnDone,
-                        ]}
-                      >
-                        <Ionicons
-                          name="checkmark-circle"
-                          size={18}
-                          color={activeLesson.isCompleted ? colors.success : "#FFFFFF"}
-                        />
-                        <Text
-                          style={[
-                            styles.completeBtnText,
-                            activeLesson.isCompleted && { color: colors.success },
+                      <View style={styles.completeBtnWrap}>
+                        <Pressable
+                          onPress={() => completeMutation.mutate(activeLesson.id)}
+                          disabled={completeMutation.isPending}
+                          style={({ pressed }) => [
+                            styles.completeBtn,
+                            activeLesson.isCompleted && styles.completeBtnDone,
+                            pressed && { opacity: 0.9 },
                           ]}
                         >
-                          {activeLesson.isCompleted ? "Lesson Completed ✓" : "Mark Lesson Complete"}
-                        </Text>
-                      </AnimatedPressable>
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={18}
+                            color={activeLesson.isCompleted ? colors.success : "#FFFFFF"}
+                          />
+                          <Text
+                            style={[
+                              styles.completeBtnText,
+                              activeLesson.isCompleted && { color: colors.success },
+                            ]}
+                          >
+                            {completeMutation.isPending
+                              ? "Saving progress..."
+                              : activeLesson.isCompleted
+                                ? "Lesson Completed ✓"
+                                : "Mark Lesson Complete"}
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </View>
+
+                    {activeLesson.notesSummary ? (
+                      <View style={styles.chapterBox}>
+                        <View style={styles.notesHeader}>
+                          <Ionicons name="document-text-outline" size={18} color={colors.primary} />
+                          <Text style={[styles.chapterTitle, { marginBottom: 0 }]}>
+                            Chapter Notes
+                          </Text>
+                        </View>
+                        <Text style={styles.notesBody}>{activeLesson.notesSummary}</Text>
+                      </View>
                     ) : null}
-                  </View>
+                  </>
                 ) : null}
 
                 {/* Multi-Video Tabs inside Chapter */}
@@ -424,21 +460,9 @@ export default function LearningScreen() {
                             ]}
                           >
                             <Ionicons
-                              name={
-                                lesson.isLocked
-                                  ? "lock-closed"
-                                  : lesson.isCompleted
-                                    ? "checkmark"
-                                    : "play"
-                              }
+                              name={lesson.isCompleted ? "checkmark" : "play"}
                               size={16}
-                              color={
-                                lesson.isLocked
-                                  ? colors.muted
-                                  : lesson.isCompleted
-                                    ? colors.success
-                                    : colors.primary
-                              }
+                              color={lesson.isCompleted ? colors.success : colors.primary}
                             />
                           </View>
                           <View style={{ flex: 1 }}>
@@ -658,10 +682,42 @@ export default function LearningScreen() {
         )}
       </ScrollView>
 
-      {/* In-App Universal PDF / Image / PPT / Google Drive Reader Modal */}
+      {/* Fullscreen Video Modal */}
+      <Modal
+        visible={fullscreenVideo}
+        animationType="fade"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setFullscreenVideo(false)}
+      >
+        <SafeAreaView style={styles.fullscreenSafe} edges={["top", "bottom"]}>
+          <View style={styles.fullscreenHeader}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.fullscreenTitle} numberOfLines={1}>
+                {activeLesson?.title ?? "Video Player"}
+              </Text>
+              <Text style={styles.fullscreenSub}>{selectedChapter} · Ad-Free Fullscreen</Text>
+            </View>
+            <Pressable onPress={() => setFullscreenVideo(false)} style={styles.fullscreenCloseBtn}>
+              <Ionicons name="close" size={22} color="#FFFFFF" />
+            </Pressable>
+          </View>
+          <View style={{ flex: 1 }}>
+            {activeLesson?.videoUrl ? (
+              <InAppMediaViewer
+                mode="video"
+                url={activeLesson.videoUrl}
+                title={activeLesson.title}
+              />
+            ) : null}
+          </View>
+        </SafeAreaView>
+      </Modal>
+
+      {/* In-App Full-Screen Universal PDF / Image / PPT / Google Drive Reader Modal */}
       <Modal
         visible={Boolean(viewerMaterial)}
         animationType="slide"
+        presentationStyle="fullScreen"
         onRequestClose={() => setViewerMaterial(null)}
       >
         <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
@@ -674,9 +730,9 @@ export default function LearningScreen() {
                 {viewerMaterial?.subjectName} · {viewerMaterial?.fileSizeLabel}
               </Text>
             </View>
-            <AnimatedPressable onPress={() => setViewerMaterial(null)} style={styles.closeBtn}>
+            <Pressable onPress={() => setViewerMaterial(null)} style={styles.closeBtn}>
               <Ionicons name="close" size={20} color={colors.text} />
-            </AnimatedPressable>
+            </Pressable>
           </View>
 
           {viewerMaterial?.blockScreenshots ? (
@@ -688,11 +744,9 @@ export default function LearningScreen() {
             </View>
           ) : null}
 
-          <View
-            style={{ flex: 1, margin: spacing.md, borderRadius: radius.md, overflow: "hidden" }}
-          >
+          <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
             {viewerMaterial ? (
-              <InAppMediaDom
+              <InAppMediaViewer
                 mode="document"
                 url={viewerMaterial.externalUrl}
                 title={viewerMaterial.title}
@@ -704,26 +758,29 @@ export default function LearningScreen() {
 
           <View style={styles.readerFooter}>
             {viewerMaterial?.allowDownload ? (
-              <AnimatedPressable
+              <Pressable
                 onPress={() => {
                   if (viewerMaterial) void Linking.openURL(viewerMaterial.externalUrl);
                 }}
                 style={[styles.sendBtn, { flex: 1, alignItems: "center" }]}
               >
-                <Text style={styles.sendText}>Download / Save File</Text>
-              </AnimatedPressable>
+                <Text style={styles.sendText}>Download / Open File</Text>
+              </Pressable>
             ) : (
-              <AnimatedPressable
+              <Pressable
                 onPress={() =>
                   Alert.alert(
                     "View Only",
                     "Downloading is disabled by your institute for this study material.",
                   )
                 }
-                style={[styles.segmentBtn, { borderWidth: 1, borderColor: colors.border }]}
+                style={[
+                  styles.segmentBtn,
+                  { flex: 1, height: 42, borderWidth: 1, borderColor: colors.border },
+                ]}
               >
                 <Text style={styles.segmentText}>View Only (Download Disabled)</Text>
-              </AnimatedPressable>
+              </Pressable>
             )}
           </View>
         </SafeAreaView>
@@ -736,6 +793,9 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   segmentWrap: {
     flexDirection: "row",
+    alignItems: "center",
+    height: 48,
+    gap: 4,
     marginHorizontal: spacing.xl,
     marginBottom: spacing.md,
     backgroundColor: colors.surface,
@@ -746,13 +806,14 @@ const styles = StyleSheet.create({
   },
   segmentBtn: {
     flex: 1,
-    paddingVertical: 10,
+    height: "100%",
+    paddingHorizontal: 6,
     borderRadius: radius.sm,
     alignItems: "center",
     justifyContent: "center",
   },
   segmentBtnActive: { backgroundColor: colors.primary },
-  segmentText: { fontSize: 12, fontWeight: "700", color: colors.textSecondary },
+  segmentText: { fontSize: 13, fontWeight: "700", color: colors.textSecondary },
   segmentTextActive: { color: "#FFFFFF" },
   content: { padding: spacing.xl, paddingBottom: 120, gap: spacing.md },
   backBar: {
@@ -788,8 +849,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    flexWrap: "wrap",
     gap: 10,
     padding: spacing.lg,
+  },
+  playerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   castBtn: {
     flexDirection: "row",
@@ -801,19 +868,43 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
   castBtnText: { fontSize: 12, fontWeight: "700", color: colors.primary },
+  completeBtnWrap: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.lg,
+  },
   completeBtn: {
+    width: "100%",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
     backgroundColor: colors.primary,
-    paddingVertical: 11,
+    paddingVertical: 12,
     borderRadius: radius.md,
   },
   completeBtnDone: { backgroundColor: colors.successSoft },
   completeBtnText: { color: "#FFFFFF", fontSize: 13, fontWeight: "700" },
+  notesHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
+  notesBody: { fontSize: 13, lineHeight: 20, color: colors.textSecondary },
+  fullscreenSafe: { flex: 1, backgroundColor: "#000000" },
+  fullscreenHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.md,
+    backgroundColor: "#0B1120",
+  },
+  fullscreenTitle: { fontSize: 15, fontWeight: "700", color: "#FFFFFF" },
+  fullscreenSub: { fontSize: 12, color: "#94A3B8", marginTop: 2 },
+  fullscreenCloseBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   chapterBox: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,

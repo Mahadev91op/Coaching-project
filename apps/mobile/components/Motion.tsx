@@ -70,7 +70,17 @@ export function AnimatedPressable({
       style={[outerLayout, containerStyle]}
       {...rest}
     >
-      <Animated.View style={[style, styles.innerFill, { transform: [{ scale }] }]}>
+      <Animated.View
+        style={[
+          style,
+          flat.marginHorizontal === undefined &&
+          flat.marginLeft === undefined &&
+          flat.marginRight === undefined
+            ? styles.innerFill
+            : undefined,
+          { transform: [{ scale }] },
+        ]}
+      >
         {children}
       </Animated.View>
     </Pressable>

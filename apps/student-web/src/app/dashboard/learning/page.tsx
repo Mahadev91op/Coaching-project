@@ -330,10 +330,7 @@ export default function WebLearningPage() {
 
               {activeLesson ? (
                 <div className="space-y-4">
-                  <InAppVideoPlayer
-                    videoUrl={activeLesson.isLocked ? null : activeLesson.videoUrl}
-                    title={activeLesson.title}
-                  />
+                  <InAppVideoPlayer videoUrl={activeLesson.videoUrl} title={activeLesson.title} />
 
                   <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-blue-100 bg-white p-5">
                     <div>
@@ -347,21 +344,19 @@ export default function WebLearningPage() {
                         <p className="mt-1 text-sm text-slate-600">{activeLesson.notesSummary}</p>
                       ) : null}
                     </div>
-                    {!activeLesson.isLocked ? (
-                      <button
-                        type="button"
-                        onClick={() => completeMutation.mutate(activeLesson.id)}
-                        disabled={completeMutation.isPending}
-                        className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition-all active:scale-95 ${
-                          activeLesson.isCompleted
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
-                        }`}
-                      >
-                        <CheckCircle2 className="h-4 w-4" />
-                        {activeLesson.isCompleted ? "Lesson Completed ✓" : "Mark Lesson Complete"}
-                      </button>
-                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => completeMutation.mutate(activeLesson.id)}
+                      disabled={completeMutation.isPending}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition-all active:scale-95 ${
+                        activeLesson.isCompleted
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+                      }`}
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      {activeLesson.isCompleted ? "Lesson Completed ✓" : "Mark Lesson Complete"}
+                    </button>
                   </div>
                 </div>
               ) : null}
@@ -387,9 +382,7 @@ export default function WebLearningPage() {
                       >
                         <div className="flex items-center gap-3">
                           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-xs font-bold text-[#2563EB]">
-                            {lesson.isLocked ? (
-                              <Lock className="h-4 w-4 text-slate-400" />
-                            ) : lesson.isCompleted ? (
+                            {lesson.isCompleted ? (
                               <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                             ) : (
                               <PlayCircle className="h-4 w-4" />
